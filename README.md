@@ -16,6 +16,12 @@ Signatures support multi-step, hex, string and regex detection on TCP and UDP.
 Features a SQL backend for persistent scans which can be managed through the web interface.
 Shodan API integration for non-private IPs, automatically adds shodan host information when the flag is set (currently CLI only)
 
+### What's new in 1.7.0
+- **Much faster full scans.** Signatures whose first step sends the same input share one probe per port: single-step signatures reuse its reply, and multi-step signatures whose first step would fail on it are not run (a multi-step signature whose first step would pass still runs on its own connection). Inputs containing `{{rand}}` are never shared.
+- **Silent and filtered ports are no longer scanned for hours.** A port whose connect times out is skipped. A port that has answered nothing (no data, no close) to `-silent-probes` distinct probes, including a banner read and an HTTP request when its signatures use them, is treated as silent: signatures that need a reply are skipped, while signatures that can match a closed connection (`no-response`, `not-equals`, inverted steps) still run. `-silent-probes 0` runs every signature, as before.
+- **New read limits.** `-first-byte-timeout` sets how long a reply's first byte may take (default: `-timeout`), and `-read-cap` caps the whole read of one reply (default: first-byte timeout + 10 s), so servers that drip bytes cannot stall a probe. Every write now has its own deadline instead of the one set at connect time.
+- Verbose mode (`-v`) prints, per port, the probes sent, the signatures answered from earlier probes and those skipped.
+
 ### What's new in 1.6.1
 - Each signature's connection is closed as soon as the signature finishes, so servers that handle one connection at a time answer every signature instead of only the first.
 
@@ -141,6 +147,8 @@ The web interface (page, styles, script and logo) is built into the binary.
     	Enable extra verbose (debug) output
   -delay int
     	Delay in milliseconds between requests to a single host
+  -first-byte-timeout int
+    	Seconds to wait for the first byte of each reply (default: the -timeout value)
   -h string
     	Short form of -host
   -host string
@@ -163,6 +171,8 @@ The web interface (page, styles, script and logo) is built into the binary.
     	Short form of -password
   -r string
     	Short form of -report (default "none")
+  -read-cap int
+    	Overall seconds allowed for reading one reply, so slow-drip servers cannot stall a probe (default: first-byte timeout + 10)
   -report string
     	Type of report to generate (none, json, csv) (default "none")
   -config string
@@ -175,6 +185,8 @@ The web interface (page, styles, script and logo) is built into the binary.
     	Enable Shodan API enrichment
   -signatures string
     	File with signatures (default: first signatures.yaml found, see Files)
+  -silent-probes int
+    	Distinct probes a port must leave unanswered before signatures that need a reply are skipped on it (0 runs every signature) (default 3)
   -t int
     	Short form of -threads (default 1)
   -threads int
@@ -212,6 +224,19 @@ The web interface (page, styles, script and logo) is built into the binary.
 ./honeydet -webserver -verbose
 curl 'http://localhost:8888/scan?host=10.1.1.1/24&report=json&port=3389'
 ```
+
+### Scan speed and time limits
+Each signature normally opens its own connection, so a full scan (`-b`, or every signature on one port) sends well over a thousand probes per port. To keep this fast without changing results, honeydet:
+- sends each distinct first-step input once per port and reuses the reply for every signature with that first step and no further steps (and for ruling out multi-step signatures whose first step would fail on it);
+- skips the rest of a port once a connect attempt has timed out (a filtered port);
+- treats a port as silent once it has answered nothing to `-silent-probes` (default 3) distinct probes, including a banner read and an HTTP request if its signatures use them, and has never sent data or closed a connection. Signatures that need a reply are then skipped; those that can match a closed connection still run.
+
+Time limits for each probe:
+- `-timeout` (default 5 s): connect timeout and the deadline for each write.
+- `-first-byte-timeout` (default: `-timeout`): wait for the first byte of a reply. A step with no data and no close within this time fails.
+- After the first byte, the read continues until the connection has been idle for 300 ms or closes, but never beyond `-read-cap` (default: first-byte timeout + 10 s) from sending the input.
+
+Signatures that depend on a slow first response need the first-byte timeout above that delay, for example the Nepenthes tarpit signatures 2693, 2695 and 2697 need `-timeout 35`. Use `-silent-probes 0` to run every signature on every port (the behaviour before 1.7.0).
 
 ## How to write a signature
 Any contibutions to the signatures and detection logic are welcomed and will be integrated with proof, just submit the yaml as a PR.
@@ -290,7 +315,7 @@ Some honeypots generate content on demand and cache it, so a new request is slow
         faster_than_step: 1
         speedup_factor: 10
 ```
-Raise `-timeout` above the slowest expected first response (each step's read waits up to the timeout).
+Raise `-timeout` (or `-first-byte-timeout`) above the slowest expected first response (each step's read waits up to the first-byte timeout).
 
 **Testing a signature**
 
