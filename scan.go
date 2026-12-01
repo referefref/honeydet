@@ -8,7 +8,6 @@ import (
 	"github.com/simonvetter/modbus"
 	"github.com/tomsteele/go-shodan"
 	"golang.org/x/crypto/ssh"
-	"io"
 	"net"
 	"net/url"
 	"os/exec"
@@ -24,43 +23,6 @@ func isPublicIP(ip string) bool {
 		return false
 	}
 	return true
-}
-
-func connectToNetworkService(host string, port int, proto string, timeout int) (net.Conn, error) {
-	address := net.JoinHostPort(host, strconv.Itoa(port))
-	var conn net.Conn
-	var err error
-
-	if *verbose {
-		fmt.Println(color.Ize(color.Purple, fmt.Sprintf("[Verbose] Attempting to connect to %s:%d over %s with timeout %d seconds", host, port, proto, timeout)))
-	}
-
-	switch proto {
-	case "tcp", "udp":
-		conn, err = net.DialTimeout(proto, address, time.Duration(timeout)*time.Second)
-		if err != nil {
-			if *debug {
-				fmt.Printf("[Debug] Failed to connect: %s", err)
-			}
-			return nil, err
-		}
-		deadline := time.Now().Add(time.Duration(timeout) * time.Second)
-		if err := conn.SetDeadline(deadline); err != nil {
-			if *debug {
-				fmt.Printf("[Debug] Failed to set deadline: %s", err)
-			}
-			conn.Close()
-			return nil, err
-		}
-	default:
-		err = fmt.Errorf("unsupported protocol: %s", proto)
-		if *debug {
-			fmt.Printf("[Debug] Unsupported protocol: %s", proto)
-		}
-		return nil, err
-	}
-
-	return conn, nil
 }
 
 func hostRespondsToPing(host string, timeout int) bool {
@@ -146,6 +108,12 @@ func detectHoneypot(host string, ports []int, proto string, signatures Signature
 			defer snmpClient.Conn.Close()
 		}
 
+		rawPath := !isSSH && !isModbus && port != 161
+		var ps *portState
+		if rawPath {
+			ps = newPortState(limitsFor(timeout), portSignatures(signatures.Signatures, port, bypassPortCheck))
+		}
+
 		for _, signature := range signatures.Signatures {
 			if bypassPortCheck || isPortMatch(port, signature.Port) {
 				// SNMP (161) and Modbus (502) signatures send OIDs and register requests rather
@@ -157,15 +125,20 @@ func detectHoneypot(host string, ports []int, proto string, signatures Signature
 					fmt.Println(color.Ize(color.Green, fmt.Sprintf("[Verbose] Testing signature '%s' on host %s:%d", signature.Name, host, port)))
 				}
 
-				var conn net.Conn
-				if !isSSH && !isModbus && port != 161 {
-					conn, err = connectToNetworkService(host, port, proto, timeout)
-					if err != nil {
-						if *debug {
-							fmt.Println(color.Ize(color.Red, fmt.Sprintf("[Debug] Unable to connect to host %s:%d: %s", host, port, err)))
-						}
-						continue
+				if rawPath {
+					if runRawSignature(ps, host, port, proto, signature) {
+						results = append(results, DetectionResult{
+							Host:          host,
+							Port:          port,
+							IsHoneypot:    true,
+							HoneypotType:  signature.Name,
+							Confidence:    signature.Confidence,
+							Comment:       signature.Comment,
+							DetectionTime: detectionTime,
+							ShodanInfo:    shodanInfo,
+						})
 					}
+					continue
 				}
 
 				// Some SSH honeypots (e.g. Cowrie) drop the connection after an exec
@@ -189,17 +162,6 @@ func detectHoneypot(host string, ports []int, proto string, signatures Signature
 				elapsed := make([]time.Duration, len(signature.Steps))
 				for i, step := range signature.Steps {
 					step = applyRandToken(step, randToken)
-					if step.Reconnect && i > 0 && conn != nil {
-						conn.Close()
-						conn, err = connectToNetworkService(host, port, proto, timeout)
-						if err != nil {
-							if *debug {
-								fmt.Println(color.Ize(color.Red, fmt.Sprintf("[Debug] Unable to reconnect to host %s:%d: %s", host, port, err)))
-							}
-							signatureMatched = false
-							break
-						}
-					}
 					var response string
 					start := time.Now()
 					end := time.Time{}
@@ -240,23 +202,6 @@ func detectHoneypot(host string, ports []int, proto string, signatures Signature
 								break
 							}
 						}
-					} else {
-						err = sendRequest(conn, step, timeout)
-						if err != nil {
-							if *debug {
-								fmt.Println(color.Ize(color.Red, fmt.Sprintf("[Debug] Error sending request: %s", err)))
-							}
-							signatureMatched = false
-							break
-						}
-						response, end, err = readResponse(conn)
-						if err != nil {
-							if *debug {
-								fmt.Println(color.Ize(color.Red, fmt.Sprintf("[Debug] Error reading response: %s", err)))
-							}
-							signatureMatched = false
-							break
-						}
 					}
 
 					// Default to false when invert_match is omitted, rather than skipping the check
@@ -290,12 +235,6 @@ func detectHoneypot(host string, ports []int, proto string, signatures Signature
 					}
 				}
 
-				// Close each signature's connection when it finishes, so servers that handle
-				// one connection at a time answer the next signature
-				if conn != nil {
-					conn.Close()
-				}
-
 				if signatureMatched {
 					result := DetectionResult{
 						Host:          host,
@@ -312,6 +251,10 @@ func detectHoneypot(host string, ports []int, proto string, signatures Signature
 			}
 		}
 
+		if ps != nil && *verbose {
+			fmt.Println(color.Ize(color.White, fmt.Sprintf("[Verbose] %s:%d: %d probes sent, %d signatures answered from earlier probes, %d skipped (silent=%t, unreachable=%t)", host, port, ps.Probes, ps.Reused, ps.Skipped, ps.silent, ps.unreachable)))
+		}
+
 		if len(results) == 0 {
 			results = append(results, DetectionResult{
 				Host:          host,
@@ -325,96 +268,6 @@ func detectHoneypot(host string, ports []int, proto string, signatures Signature
 	return results
 }
 
-func sendRequest(conn net.Conn, step Step, timeout int) error {
-	conn.SetReadDeadline(time.Now().Add(time.Duration(timeout) * time.Second))
-
-	var request []byte
-
-	if *debug {
-		fmt.Println(color.Ize(color.Cyan, fmt.Sprintf("[Debug] Step info: InputType=%s, Input=%s", step.InputType, step.Input)))
-	}
-	switch step.InputType {
-	case "string":
-		request = []byte(step.Input + "\n")
-	case "hex":
-		var err error
-		request, err = hex.DecodeString(step.Input)
-		if err != nil {
-			if *debug {
-				fmt.Println(color.Ize(color.Red, fmt.Sprintf("[Debug] Error decoding hex string: %s", err)))
-			}
-			return err
-		}
-	case "GET", "POST":
-		request = []byte(fmt.Sprintf("%s / HTTP/1.1\r\nHost: %s\r\n\r\n", step.Input, conn.RemoteAddr().String()))
-	default:
-		errMsg := fmt.Sprintf("unsupported input type: %s", step.InputType)
-		if *debug {
-			fmt.Println(color.Ize(color.Red, fmt.Sprintf("[Debug] %s", errMsg)))
-		}
-		return fmt.Errorf("%s", errMsg)
-	}
-
-	if *debug {
-		fmt.Println(color.Ize(color.Yellow, "[Debug] Sending request"))
-	}
-
-	_, err := conn.Write(request)
-	if err != nil {
-		if *debug {
-			fmt.Println(color.Ize(color.Red, fmt.Sprintf("[Debug] Error sending request: %s", err)))
-		}
-		return err
-	}
-
-	if *debug {
-		fmt.Println(color.Ize(color.Yellow, "[Verbose] Request sent successfully"))
-	}
-
-	return nil
-}
-
-// readResponse also returns when the first byte arrived (or the connection closed),
-// for signatures with timing constraints
-func readResponse(conn net.Conn) (string, time.Time, error) {
-	var response strings.Builder
-	var firstByte time.Time
-	buffer := make([]byte, 16048)
-	for {
-		n, err := conn.Read(buffer)
-		if firstByte.IsZero() && (n > 0 || err == io.EOF) {
-			firstByte = time.Now()
-		}
-		if n > 0 {
-			response.Write(buffer[:n])
-			if *debug {
-				fmt.Println(color.Ize(color.Purple, fmt.Sprintf("[Debug] Partial Response received: %s", string(buffer[:n]))))
-			}
-			// Services often send a reply in several packets (one per line), so keep
-			// reading until the connection has been idle briefly
-			conn.SetReadDeadline(time.Now().Add(300 * time.Millisecond))
-		}
-		if err != nil {
-			if err == io.EOF {
-				break
-			}
-			if netErr, ok := err.(net.Error); ok && netErr.Timeout() && response.Len() > 0 {
-				break
-			}
-			if *debug {
-				fmt.Println(color.Ize(color.Red, fmt.Sprintf("[Debug] Error reading response: %s", err)))
-			}
-			return "", firstByte, err
-		}
-	}
-
-	fullResponse := response.String()
-	if *debug {
-		fmt.Println(color.Ize(color.Green, fmt.Sprintf("[Debug] Full Response received: %s", fullResponse)))
-	}
-
-	return fullResponse, firstByte, nil
-}
 func isResponseMatch(response, matchType, matchPattern string, invertMatch bool) bool {
 	trimmedResponse := strings.TrimSpace(response)
 
