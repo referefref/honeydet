@@ -35,7 +35,9 @@ func hostRespondsToPing(host string, timeout int) bool {
 	return err == nil
 }
 
-func detectHoneypot(host string, ports []int, proto string, signatures Signatures, timeout int, bypassPortCheck bool, shodanClient *shodan.Client, username, password string) []DetectionResult {
+// detectHoneypot runs the signatures against each port of a host. On the raw TCP/UDP
+// path a port's signatures run through sigWorkers parallel workers (1 = one at a time).
+func detectHoneypot(host string, ports []int, proto string, signatures Signatures, timeout int, bypassPortCheck bool, shodanClient *shodan.Client, username, password string, sigWorkers int) []DetectionResult {
 	var results []DetectionResult
 	detectionTime := time.Now()
 
@@ -111,10 +113,29 @@ func detectHoneypot(host string, ports []int, proto string, signatures Signature
 		rawPath := !isSSH && !isModbus && port != 161
 		var ps *portState
 		if rawPath {
-			ps = newPortState(limitsFor(timeout), portSignatures(signatures.Signatures, port, bypassPortCheck))
+			sigs := portSignatures(signatures.Signatures, port, bypassPortCheck)
+			ps = newPortState(limitsFor(timeout), sigs)
+			// Results are added in signature order, whatever order the workers finish in
+			for i, matched := range runPortSignatures(ps, host, port, proto, sigs, sigWorkers) {
+				if matched {
+					results = append(results, DetectionResult{
+						Host:          host,
+						Port:          port,
+						IsHoneypot:    true,
+						HoneypotType:  sigs[i].Name,
+						Confidence:    sigs[i].Confidence,
+						Comment:       sigs[i].Comment,
+						DetectionTime: detectionTime,
+						ShodanInfo:    shodanInfo,
+					})
+				}
+			}
 		}
 
 		for _, signature := range signatures.Signatures {
+			if rawPath {
+				break
+			}
 			if bypassPortCheck || isPortMatch(port, signature.Port) {
 				// SNMP (161) and Modbus (502) signatures send OIDs and register requests rather
 				// than raw payloads, so only run them where the protocol client is in use
@@ -123,22 +144,6 @@ func detectHoneypot(host string, ports []int, proto string, signatures Signature
 				}
 				if *verbose {
 					fmt.Println(color.Ize(color.Green, fmt.Sprintf("[Verbose] Testing signature '%s' on host %s:%d", signature.Name, host, port)))
-				}
-
-				if rawPath {
-					if runRawSignature(ps, host, port, proto, signature) {
-						results = append(results, DetectionResult{
-							Host:          host,
-							Port:          port,
-							IsHoneypot:    true,
-							HoneypotType:  signature.Name,
-							Confidence:    signature.Confidence,
-							Comment:       signature.Comment,
-							DetectionTime: detectionTime,
-							ShodanInfo:    shodanInfo,
-						})
-					}
-					continue
 				}
 
 				// Some SSH honeypots (e.g. Cowrie) drop the connection after an exec
@@ -252,7 +257,7 @@ func detectHoneypot(host string, ports []int, proto string, signatures Signature
 		}
 
 		if ps != nil && *verbose {
-			fmt.Println(color.Ize(color.White, fmt.Sprintf("[Verbose] %s:%d: %d probes sent, %d signatures answered from earlier probes, %d skipped (silent=%t, unreachable=%t)", host, port, ps.Probes, ps.Reused, ps.Skipped, ps.silent, ps.unreachable)))
+			fmt.Println(color.Ize(color.White, fmt.Sprintf("[Verbose] %s:%d: %d probes sent (%d in signature order), %d signatures answered from earlier probes, %d skipped (silent=%t, unreachable=%t)", host, port, ps.Sent, ps.Probes, ps.Reused, ps.Skipped, ps.silent, ps.unreachable)))
 		}
 
 		if len(results) == 0 {

@@ -16,6 +16,11 @@ Signatures support multi-step, hex, string and regex detection on TCP and UDP.
 Features a SQL backend for persistent scans which can be managed through the web interface.
 Shodan API integration for non-private IPs, automatically adds shodan host information when the flag is set (currently CLI only)
 
+### What's new in 1.8.0
+- **Signatures run in parallel within a port.** `-sig-workers N` (default 8) runs a port's signatures through a pool of N workers, so a full scan (`-b`) or a large signature set on one port finishes several times faster. `-sig-workers 1` runs them one at a time, as before. No more than N connections are ever open to one host and port at once, and with `-threads` scanning several ports, each port gets its own pool.
+- **Same results as a sequential scan.** A first-step input shared by several signatures is still sent once per port, even when the workers reach it at the same moment (the others wait for its reply); inputs containing `{{rand}}` are never shared. Results are committed in signature order, so the silent and filtered port rules make the same decisions as a sequential scan, and reports list each port's detections in signature order and hosts and ports in the order given, whatever order the work finishes in.
+- The web API's `/scan` and `/testSignature` take a `sigWorkers` parameter (default: the `-sig-workers` value), and the web interface has a matching field under Advanced options.
+
 ### What's new in 1.7.0
 - **Much faster full scans.** Signatures whose first step sends the same input share one probe per port: single-step signatures reuse its reply, and multi-step signatures whose first step would fail on it are not run (a multi-step signature whose first step would pass still runs on its own connection). Inputs containing `{{rand}}` are never shared.
 - **Silent and filtered ports are no longer scanned for hours.** A port whose connect times out is skipped. A port that has answered nothing (no data, no close) to `-silent-probes` distinct probes, including a banner read and an HTTP request when its signatures use them, is treated as silent: signatures that need a reply are skipped, while signatures that can match a closed connection (`no-response`, `not-equals`, inverted steps) still run. `-silent-probes 0` runs every signature, as before.
@@ -185,6 +190,8 @@ The web interface (page, styles, script and logo) is built into the binary.
     	Enable Shodan API enrichment
   -signatures string
     	File with signatures (default: first signatures.yaml found, see Files)
+  -sig-workers int
+    	Signatures run in parallel against each host and port, and the most connections open to it at once (1 runs them one at a time) (default 8)
   -silent-probes int
     	Distinct probes a port must leave unanswered before signatures that need a reply are skipped on it (0 runs every signature) (default 3)
   -t int
@@ -222,11 +229,12 @@ The web interface (page, styles, script and logo) is built into the binary.
 * Run in verbose webserver mode to expose an API endpoint:
 ```
 ./honeydet -webserver -verbose
-curl 'http://localhost:8888/scan?host=10.1.1.1/24&report=json&port=3389'
+curl 'http://localhost:8888/scan?host=10.1.1.1/24&report=json&port=3389&sigWorkers=8'
 ```
 
 ### Scan speed and time limits
 Each signature normally opens its own connection, so a full scan (`-b`, or every signature on one port) sends well over a thousand probes per port. To keep this fast without changing results, honeydet:
+- runs a port's signatures in parallel through `-sig-workers` workers (default 8), never with more than that many connections open to the port at once. `-threads` sets how many host and port pairs are scanned at once, so a scan may hold up to threads x sig-workers connections in all. Lower `-sig-workers` (or use 1) for fragile or rate-limited targets. Keep it at 10 or below against OpenSSH, whose default `MaxStartups 10:30:100` drops unauthenticated connections beyond 10;
 - sends each distinct first-step input once per port and reuses the reply for every signature with that first step and no further steps (and for ruling out multi-step signatures whose first step would fail on it);
 - skips the rest of a port once a connect attempt has timed out (a filtered port);
 - treats a port as silent once it has answered nothing to `-silent-probes` (default 3) distinct probes, including a banner read and an HTTP request if its signatures use them, and has never sent data or closed a connection. Signatures that need a reply are then skipped; those that can match a closed connection still run.
@@ -237,6 +245,8 @@ Time limits for each probe:
 - After the first byte, the read continues until the connection has been idle for 300 ms or closes, but never beyond `-read-cap` (default: first-byte timeout + 10 s) from sending the input.
 
 Signatures that depend on a slow first response need the first-byte timeout above that delay, for example the Nepenthes tarpit signatures 2693, 2695 and 2697 need `-timeout 35`. Use `-silent-probes 0` to run every signature on every port (the behaviour before 1.7.0).
+
+Parallel workers do not change which signatures match: results are committed in signature order, so a port is marked silent or filtered at the same point as in a sequential scan. While a port looks silent, new probes wait until the signatures already in flight have been committed, so a silent port does not draw an extra wave of probes. Timing signatures (`min_response_ms` and the like) measure each reply on its own connection; if a slow target answers more slowly under parallel load, use `-sig-workers 1` for those ports.
 
 ## How to write a signature
 Any contibutions to the signatures and detection logic are welcomed and will be integrated with proof, just submit the yaml as a PR.

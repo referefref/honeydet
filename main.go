@@ -61,6 +61,7 @@ var (
 	firstByteTimeout = flag.Int("first-byte-timeout", 0, "Seconds to wait for the first byte of each reply (default: the -timeout value)")
 	readCap          = flag.Int("read-cap", 0, "Overall seconds allowed for reading one reply, so slow-drip servers cannot stall a probe (default: first-byte timeout + 10)")
 	silentProbes     = flag.Int("silent-probes", 3, "Distinct probes a port must leave unanswered before signatures that need a reply are skipped on it (0 runs every signature)")
+	sigWorkers       = flag.Int("sig-workers", 8, "Signatures run in parallel against each host and port, and the most connections open to it at once (1 runs them one at a time)")
 	shodanClient     *shodan.Client
 )
 
@@ -160,7 +161,7 @@ func logo() {
   I+ :I+=I+  7I =I+ I7   I7~ :I?   +I,    II,II  I7~ :I?=I=
       =, I7III: =I= I7    IIIII    +I,     II7I   IIIII ~I+
 
-      Go Honeypot Detector, Nov 2026, Version 1.7.0
+      Go Honeypot Detector, Dec 2026, Version 1.8.0
 `))
 }
 
@@ -211,6 +212,9 @@ func main() {
 	*output = selectFlagValue(*output, *outputShort, "")
 	*webserver = selectFlagValue(*webserver, *webserverShort, false)
 	*debug = selectFlagValue(*debug, *debugShort, false)
+	if *sigWorkers < 1 {
+		*sigWorkers = 1
+	}
 
 	if *debug && !*verbose {
 		*verbose = true
@@ -356,18 +360,15 @@ func main() {
 	}
 
 	totalWorkUnits := len(allHosts) * len(portList)
-	workUnitsPerThread := totalWorkUnits / *threads
-	if totalWorkUnits%*threads != 0 {
-		workUnitsPerThread++
-	}
 
+	// Each work unit (host, port) keeps its own slot, so the report lists hosts and ports
+	// in input order and each port's detections in signature order, however the threads finish
+	unitResults := make([][]DetectionResult, totalWorkUnits)
 	var wg sync.WaitGroup
-	resultsChan := make(chan []DetectionResult, *threads)
 	for i := 0; i < *threads; i++ {
 		wg.Add(1)
 		go func(threadID int) {
 			defer wg.Done()
-			var combinedResults []DetectionResult
 			for j := threadID; j < totalWorkUnits; j += *threads {
 				hostIndex := j / len(portList)
 				portIndex := j % len(portList)
@@ -383,24 +384,22 @@ func main() {
 						}
 						continue
 					}
-					results := detectHoneypot(host, []int{port}, *proto, signatures, *timeout, *bypassPortCheck, shodanClient, *username, *password)
+					results := detectHoneypot(host, []int{port}, *proto, signatures, *timeout, *bypassPortCheck, shodanClient, *username, *password, *sigWorkers)
 					for _, result := range results {
 						if *verbose {
 							fmt.Println(color.Ize(color.Green, fmt.Sprintf("[Verbose] Result for host %s on port %d: IsHoneypot=%t, HoneypotType=%s", result.Host, result.Port, result.IsHoneypot, result.HoneypotType)))
 						}
 					}
-					combinedResults = append(combinedResults, results...)
+					unitResults[j] = results
 				}
 			}
-			resultsChan <- combinedResults
 		}(i)
 	}
 
 	wg.Wait()
-	close(resultsChan)
 
 	var finalResults []DetectionResult
-	for results := range resultsChan {
+	for _, results := range unitResults {
 		finalResults = append(finalResults, results...)
 	}
 
@@ -415,7 +414,7 @@ func main() {
 	}
 
 	startTime := time.Now()
-	scanParameters := fmt.Sprintf("Host: %s, Port: %s, Threads: %d, Protocol: %s", *host, *port, *threads, *proto)
+	scanParameters := fmt.Sprintf("Host: %s, Port: %s, Threads: %d, Protocol: %s, Signature workers: %d", *host, *port, *threads, *proto, *sigWorkers)
 	scanID, err := insertScanData(db, startTime, scanParameters)
 	if err != nil {
 		log.Fatalf("Error inserting scan data: %s", err)

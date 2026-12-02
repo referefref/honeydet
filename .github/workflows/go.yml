@@ -28,3 +28,9 @@ jobs:
 
       - name: Test
         run: go test -v ./...
+
+      - name: Race test
+        if: runner.os == 'Linux'
+        env:
+          CGO_ENABLED: "1"
+        run: go test -race ./...

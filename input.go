@@ -161,7 +161,7 @@ func readHostsFromFile(filePath string) ([]string, error) {
 
 func isValidInput(key, value string) bool {
 	switch key {
-	case "threads", "timeout":
+	case "threads", "timeout", "sigWorkers":
 		return isValidNumber(value)
 	case "port":
 		return isValidPort(value)

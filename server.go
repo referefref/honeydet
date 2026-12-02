@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"github.com/TwiN/go-color"
 	"log"
-	"net/http"
 	"net"
+	"net/http"
 	"strconv"
 	"sync"
 	"time"
@@ -101,6 +101,10 @@ func scanHandler(w http.ResponseWriter, r *http.Request) {
 	if err != nil || threads <= 0 {
 		threads = 1
 	}
+	sigWorkersParam, err := strconv.Atoi(r.URL.Query().Get("sigWorkers"))
+	if err != nil || sigWorkersParam <= 0 {
+		sigWorkersParam = *sigWorkers
+	}
 
 	hosts, err := parseHostInput(r.URL.Query().Get("host"))
 	if err != nil {
@@ -135,13 +139,17 @@ func scanHandler(w http.ResponseWriter, r *http.Request) {
 	if checkPing {
 		log.Print(color.Ize(color.Blue, "Ping check enabled. Starting to ping hosts."))
 		var pingWg sync.WaitGroup
+		var pingMu sync.Mutex
+		answered := make(map[string]bool)
 		for _, host := range hosts {
 			pingWg.Add(1)
 			go func(h string) {
 				defer pingWg.Done()
 				log.Print(color.Ize(color.Blue, "Pinging host: "+h))
 				if hostRespondsToPing(h, timeout) {
-					responsiveHosts = append(responsiveHosts, h)
+					pingMu.Lock()
+					answered[h] = true
+					pingMu.Unlock()
 					if *verbose {
 						log.Print(color.Ize(color.Green, "Host "+h+" responds to ping"))
 					}
@@ -151,25 +159,25 @@ func scanHandler(w http.ResponseWriter, r *http.Request) {
 			}(host)
 		}
 		pingWg.Wait()
+		// Keep the input order
+		for _, h := range hosts {
+			if answered[h] {
+				responsiveHosts = append(responsiveHosts, h)
+			}
+		}
 		log.Print(color.Ize(color.Blue, "Ping check completed."))
 	} else {
 		responsiveHosts = hosts
 	}
 
 	totalWorkUnits := len(responsiveHosts) * len(ports)
-	workUnitsPerThread := totalWorkUnits / threads
-	if totalWorkUnits%threads != 0 {
-		workUnitsPerThread++
-	}
-
+	// One slot per work unit keeps hosts, ports and detections in a stable order
+	unitResults := make([][]DetectionResult, totalWorkUnits)
 	var scanWg sync.WaitGroup
-	resultsChan := make(chan []DetectionResult, threads)
-
 	for i := 0; i < threads; i++ {
 		scanWg.Add(1)
 		go func(threadID int) {
 			defer scanWg.Done()
-			var combinedResults []DetectionResult
 			for j := threadID; j < totalWorkUnits; j += threads {
 				hostIndex := j / len(ports)
 				portIndex := j % len(ports)
@@ -179,19 +187,16 @@ func scanHandler(w http.ResponseWriter, r *http.Request) {
 					if *verbose {
 						log.Print(color.Ize(color.Blue, "Processing host: "+host+" on port "+strconv.Itoa(port)))
 					}
-					results := detectHoneypot(host, []int{port}, proto, signatures, timeout, bypassPortCheck, shodanClient, username, password)
-					combinedResults = append(combinedResults, results...)
+					unitResults[j] = detectHoneypot(host, []int{port}, proto, signatures, timeout, bypassPortCheck, shodanClient, username, password, sigWorkersParam)
 				}
 			}
-			resultsChan <- combinedResults
 		}(i)
 	}
 
 	scanWg.Wait()
-	close(resultsChan)
 
 	var finalResults []DetectionResult
-	for results := range resultsChan {
+	for _, results := range unitResults {
 		finalResults = append(finalResults, results...)
 	}
 
@@ -266,7 +271,11 @@ func testSignatureHandler(w http.ResponseWriter, r *http.Request) {
 	if timeout <= 0 {
 		timeout = 5
 	}
-	results := detectHoneypot(host, []int{port}, "tcp", selected, timeout, true, nil, q.Get("username"), q.Get("password"))
+	workers, err := strconv.Atoi(q.Get("sigWorkers"))
+	if err != nil || workers <= 0 {
+		workers = *sigWorkers
+	}
+	results := detectHoneypot(host, []int{port}, "tcp", selected, timeout, true, nil, q.Get("username"), q.Get("password"), workers)
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(results)
 }

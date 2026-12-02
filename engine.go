@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/TwiN/go-color"
@@ -68,9 +69,17 @@ var errReadTimeout = errors.New("no response within the first-byte timeout")
 // portState is shared by all signatures run against one host and port. It lets
 // signatures whose first step sends the same input share one probe, and records
 // whether the port is unreachable or silent.
+//
+// Signatures may run in parallel (-sig-workers), so the state has two parts. The wire
+// part (outcomes, flights) makes sure each distinct first-step input is sent once
+// however the workers interleave. The committed part (everything else) is built from
+// the signatures' results strictly in signature order, as a sequential scan would see
+// them, so whether a signature is skipped never depends on timing. All fields are
+// guarded by mu.
 type portState struct {
+	mu          sync.Mutex
 	limits      engineLimits
-	cache       map[string]probeOutcome // first-step input -> outcome (inputs without {{rand}} only)
+	cache       map[string]probeOutcome // first-step input -> outcome, in signature order (inputs without {{rand}} only)
 	silentKeys  map[string]bool         // distinct first-step inputs that drew silence
 	spoke       bool                    // the port has sent data or closed a connection
 	silent      bool                    // the port is treated as silent
@@ -79,13 +88,18 @@ type portState struct {
 	needHTTP    bool                    // the port's signatures include an HTTP request
 	sawBanner   bool                    // the banner read drew silence
 	sawHTTP     bool                    // an HTTP request drew silence
-	Probes      int                     // first-step probes sent
+	Probes      int                     // first-step probes counted in signature order
 	Reused      int                     // signatures answered from the cache
 	Skipped     int                     // signatures skipped as the port is silent or unreachable
+	outcomes    map[string]probeOutcome // first-step outcomes as sent on the wire (first one wins)
+	flights     map[string]*probeFlight // first-step probes being sent right now
+	Sent        int                     // first steps actually sent on the wire
+	wireSilent  map[string]bool         // distinct first-step inputs that drew silence on the wire
 }
 
 func newPortState(limits engineLimits, sigs []HoneypotSignature) *portState {
-	ps := &portState{limits: limits, cache: map[string]probeOutcome{}, silentKeys: map[string]bool{}}
+	ps := &portState{limits: limits, cache: map[string]probeOutcome{}, silentKeys: map[string]bool{},
+		outcomes: map[string]probeOutcome{}, flights: map[string]*probeFlight{}, wireSilent: map[string]bool{}}
 	for _, s := range sigs {
 		if len(s.Steps) == 0 {
 			continue
@@ -137,11 +151,13 @@ func canMatchEmpty(step Step) bool {
 	return isResponseMatch("", step.OutputMatchType, step.Output, invert)
 }
 
-// record stores a first-step outcome and updates the port's silence evidence
+// record stores a first-step outcome in the committed state and updates the port's
+// silence evidence. The caller holds ps.mu. An outcome already cached for the same input
+// is kept (a multi-step signature's own resend of a cached first step only adds evidence).
 func (ps *portState) record(step Step, out probeOutcome) {
 	key, cacheable := probeKey(step)
 	ps.Probes++
-	if cacheable {
+	if _, seen := ps.cache[key]; cacheable && !seen {
 		ps.cache[key] = out
 	}
 	if !out.Silent {
@@ -300,91 +316,13 @@ func stepPasses(step Step, out probeOutcome, elapsed []time.Duration, idx int) b
 	return true
 }
 
-// runRawSignature runs one signature over raw TCP or UDP, using and filling the port's
-// probe cache. It reports whether the signature matched.
-func runRawSignature(ps *portState, host string, port int, proto string, sig HoneypotSignature) bool {
-	if ps.unreachable {
-		ps.Skipped++
-		return false
-	}
-	randToken := newRandToken()
-	steps := make([]Step, len(sig.Steps))
-	for i, s := range sig.Steps {
-		steps[i] = applyRandToken(s, randToken)
-	}
-	elapsed := make([]time.Duration, len(steps))
-	first := sig.Steps[0]
-	key, cacheable := probeKey(first)
-
-	cached := false
-	if cacheable {
-		if out, ok := ps.cache[key]; ok {
-			cached = true
-			elapsed[0] = out.Elapsed
-			if !stepPasses(steps[0], out, elapsed, 0) {
-				ps.Reused++
-				return false
-			}
-			if len(steps) == 1 {
-				ps.Reused++
-				return true
-			}
-			// A multi-step signature whose first step would pass runs on its own connection
-		}
-	}
-	if !cached && ps.silent && !canMatchEmpty(steps[0]) {
-		if *verbose {
-			fmt.Println(color.Ize(color.Yellow, fmt.Sprintf("[Verbose] Skipping signature '%s' on %s:%d: the port has not answered %d probes", sig.Name, host, port, len(ps.silentKeys))))
-		}
-		ps.Skipped++
-		return false
-	}
-
-	conn, err := dialLimited(host, port, proto, ps.limits.Dial)
-	if err != nil {
-		if *debug {
-			fmt.Println(color.Ize(color.Red, fmt.Sprintf("[Debug] Unable to connect to host %s:%d: %s", host, port, err)))
-		}
-		if isTimeout(err) && ps.limits.SilentProbes > 0 {
-			ps.unreachable = true
-		}
-		return false
-	}
-	defer func() { conn.Close() }()
-
-	for i, step := range steps {
-		if step.Reconnect && i > 0 {
-			conn.Close()
-			conn, err = dialLimited(host, port, proto, ps.limits.Dial)
-			if err != nil {
-				if *debug {
-					fmt.Println(color.Ize(color.Red, fmt.Sprintf("[Debug] Unable to reconnect to host %s:%d: %s", host, port, err)))
-				}
-				return false
-			}
-		}
-		out := runStep(conn, step, ps.limits)
-		if i == 0 {
-			ps.record(first, out)
-		}
-		elapsed[i] = out.Elapsed
-		if hasTimingConstraint(step) && *verbose && out.Err == nil {
-			fmt.Println(color.Ize(color.Purple, fmt.Sprintf("[Verbose] Signature '%s' step %d on %s:%d answered in %d ms", sig.Name, i+1, host, port, elapsed[i].Milliseconds())))
-		}
-		if !stepPasses(step, out, elapsed, i) {
-			return false
-		}
-	}
-	return true
-}
-
 func dialLimited(host string, port int, proto string, timeout time.Duration) (net.Conn, error) {
 	if *verbose {
 		fmt.Println(color.Ize(color.Purple, fmt.Sprintf("[Verbose] Attempting to connect to %s:%d over %s with timeout %s", host, port, proto, timeout)))
 	}
 	switch proto {
 	case "tcp", "udp":
-		return net.DialTimeout(proto, net.JoinHostPort(host, fmt.Sprint(port)), timeout)
+		return dialNet(proto, net.JoinHostPort(host, fmt.Sprint(port)), timeout)
 	}
 	return nil, fmt.Errorf("unsupported protocol: %s", proto)
 }
@@ -403,3 +341,6 @@ func portSignatures(sigs []HoneypotSignature, port int, bypassPortCheck bool) []
 	}
 	return out
 }
+
+// dialNet opens raw connections (a variable so tests can count open connections)
+var dialNet = net.DialTimeout
