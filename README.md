@@ -234,7 +234,7 @@ curl 'http://localhost:8888/scan?host=10.1.1.1/24&report=json&port=3389&sigWorke
 
 ### Scan speed and time limits
 Each signature normally opens its own connection, so a full scan (`-b`, or every signature on one port) sends well over a thousand probes per port. To keep this fast without changing results, honeydet:
-- runs a port's signatures in parallel through `-sig-workers` workers (default 8), never with more than that many connections open to the port at once. `-threads` sets how many host and port pairs are scanned at once, so a scan may hold up to threads x sig-workers connections in all. Lower `-sig-workers` (or use 1) for fragile or rate-limited targets;
+- runs a port's signatures in parallel through `-sig-workers` workers (default 8), never with more than that many connections open to the port at once. `-threads` sets how many host and port pairs are scanned at once, so a scan may hold up to threads x sig-workers connections in all. Lower `-sig-workers` (or use 1) for fragile or rate-limited targets. Keep it at 10 or below against OpenSSH, whose default `MaxStartups 10:30:100` drops unauthenticated connections beyond 10;
 - sends each distinct first-step input once per port and reuses the reply for every signature with that first step and no further steps (and for ruling out multi-step signatures whose first step would fail on it);
 - skips the rest of a port once a connect attempt has timed out (a filtered port);
 - treats a port as silent once it has answered nothing to `-silent-probes` (default 3) distinct probes, including a banner read and an HTTP request if its signatures use them, and has never sent data or closed a connection. Signatures that need a reply are then skipped; those that can match a closed connection still run.
