@@ -176,6 +176,7 @@ pre { margin: 0; background: var(--field); border: 1px solid var(--line); border
       <div class="grid3 small">
         <div class="field"><label for="threads">Threads</label><input id="threads" type="number" value="10" min="1" max="1000"></div>
         <div class="field"><label for="timeout">Timeout (s)</label><input id="timeout" type="number" value="5" min="1"></div>
+        <div class="field"><label for="sigWorkers">Signature workers</label><input id="sigWorkers" type="number" value="8" min="1" max="64" title="Signatures run in parallel against each port (1 runs them one at a time)"></div>
       </div>
       <div class="seg" role="radiogroup" aria-label="Protocol">
         <label><input type="radio" name="proto" value="tcp" checked> TCP</label>
@@ -313,7 +314,7 @@ pre { margin: 0; background: var(--field); border: 1px solid var(--line); border
     const pass = $('#randPass').checked ? randomPassword() : $('#pass').value;
     const q = new URLSearchParams({
       host: $('#targets').value.replace(/\s+/g, ''), port: $('#ports').value.replace(/\s+/g, ''),
-      threads: $('#threads').value, timeout: $('#timeout').value, proto: document.querySelector('input[name=proto]:checked').value,
+      threads: $('#threads').value, timeout: $('#timeout').value, sigWorkers: $('#sigWorkers').value, proto: document.querySelector('input[name=proto]:checked').value,
       checkPing: $('#ping').checked, bypassPortCheck: $('#bypass').checked, report: 'json'
     });
     if (user && pass) { q.set('username', user); q.set('password', pass); }
