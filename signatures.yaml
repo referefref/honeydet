@@ -24697,3 +24697,39 @@ signatures:
         invert_match: false
     confidence: High
     comment: "As 3902 on port 2222, Cowrie's default listening port. Cowrie 3.1.6 and later (on Twisted 26.10) offer a key exchange list no OpenSSH release sends: mlkem768x25519-sha256 (added in OpenSSH 9.9) first, no sntrup761x25519, no strict-kex marker, no Diffie-Hellman group exchange and diffie-hellman-group14-sha1 last, while the identification claims an earlier OpenSSH (default 'OpenSSH_9.2p1 Debian-2+deb12u3'). Genuine Debian 12 OpenSSH 9.2p1 offers sntrup761x25519-sha512 first and kex-strict-s-v00@openssh.com. The key exchange list is Twisted's own (other Twisted SSH honeypots send it too), so the signature also requires Cowrie's host key set (ssh-rsa, ecdsa-sha2-nistp256, ssh-ed25519) and cipher list. Cowrie 3.1.3 offers group exchange and no ML-KEM, so this one dates the install. No credentials needed. Matched: Cowrie 3.1.8 (cowrie/cowrie:3.1.8 image) and 3.1.6 (cowrie/cowrie:latest of 2026-11-06); not Cowrie 3.1.3.dev11 (2026-11)."
+  - name: bluehive-dashboard-title
+    id: 2920
+    port: 10000
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /api/internal/dashboard HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.[01] 200 OK\r\n.*Server: Kestrel\r\n.*\{"dashboard":\{"id":"[0-9a-f-]+","title":"BlueHive'
+        invert_match: false
+    confidence: High
+    comment: "Universal Dashboard returns the dashboard definition to anyone at /api/internal/dashboard; BlueHive's title is hard-coded as 'BlueHive' followed by bee and honey-pot emoji. Plain Universal Dashboard sites carry their own title, other web servers have no such endpoint. Matched: BlueHive 697269e on UniversalDashboard.Community 2.9.0 (2026-12)."
+  - name: bluehive-dashboard-pages
+    id: 2921
+    port: 10000
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /api/internal/dashboard HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.[01] 200 OK\r\n.*"name":"Deployment".*"title":"BlueHive Change History".*"name":"Managment".*"id":"ManagedHoneyAccountUsersGrid"'
+        invert_match: false
+    confidence: High
+    comment: "Independent of the title: the dashboard definition lists BlueHive's pages Deployment, History (grid 'BlueHive Change History') and 'Managment' (spelt so in the code) with the grid id ManagedHoneyAccountUsersGrid. Matched: BlueHive 697269e on UniversalDashboard.Community 2.9.0 (2026-12)."
+  - name: bluehive-honey-account-grid
+    id: 2922
+    port: 10000
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /api/internal/component/datatable/ManagedHoneyAccountUsersGrid?start=0&length=1&sortColumn=&sortAscending=true&filterText= HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.[01] 200 OK\r\n.*Server: Kestrel\r\n.*\r\n\r\n(?:[0-9a-fA-F]+\r\n)?(?:\{\s*"draw":\s*\d+,\s*"recordsTotal":\s*\d+,\s*"data":|\{"error":\{"message":"The property ''AutoLogin'' cannot be found)'
+        invert_match: false
+    confidence: High
+    comment: "The Management grid's data endpoint answers without authentication with the list of managed honey accounts (display name, distinguished name, enabled, AutoLogin). Before the first honey account exists, BlueHive's grid code fails and the endpoint returns a 200 error object naming the property 'AutoLogin' instead. Universal Dashboard returns 404 for a grid id that does not exist, so either answer identifies BlueHive (and a populated answer shows that its honey account list is readable). Matched: BlueHive 697269e on UniversalDashboard.Community 2.9.0 (2026-12)."
