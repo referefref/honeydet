@@ -24733,3 +24733,108 @@ signatures:
         invert_match: false
     confidence: High
     comment: "The Management grid's data endpoint answers without authentication with the list of managed honey accounts (display name, distinguished name, enabled, AutoLogin). Before the first honey account exists, BlueHive's grid code fails and the endpoint returns a 200 error object naming the property 'AutoLogin' instead. Universal Dashboard returns 404 for a grid id that does not exist, so either answer identifies BlueHive (and a populated answer shows that its honey account list is readable). Matched: BlueHive 697269e on UniversalDashboard.Community 2.9.0 (2026-12)."
+  - name: krawl-trap-maze-default-page
+    id: 2970
+    port: 80
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /{{rand}} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\n.*<title>Krawl me!</title>.*<div class="counter">-?\d+</div>'
+        invert_match: false
+    confidence: High
+    comment: "A random 16-character path (which Krawl classes as a scanner probe and never sends to the language model) returns 200 with Krawl's default trap page (title 'Krawl me!', a canary counter and a list of random links). The page can be replaced with custom_template_path. Also with AI generation enabled. Matched: Krawl 3.0.0 (2026-12)."
+  - name: krawl-trap-maze-link-boxes
+    id: 2971
+    port: 80
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /{{rand}} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\n.*\r\nserver: [^\r\n]+\r\n.*<div class="link-box">\s*<a href="[A-Za-z0-9]{5,15}">[A-Za-z0-9]{5,15}</a>\s*</div>\s*<div class="link-box">\s*<a href="[A-Za-z0-9]{5,15}">[A-Za-z0-9]{5,15}</a>'
+        invert_match: false
+    confidence: Medium
+    comment: "A random 16-character path returns 200 with the spider-trap maze: link-box blocks of random 5-15 character links built in code, so the match survives a custom page template. Also with AI generation enabled; not with a custom link list (KRAWL_WEBPAGES_FILE). Matched: Krawl 3.0.0 (2026-12)."
+  - name: krawl-fastapi-405-behind-foreign-server-header
+    id: 2972
+    port: 80
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "OPTIONS / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 405 Method Not Allowed\r\n.*\r\nallow: [A-Z, ]+\r\n.*\r\nserver: (?:Apache|nginx|Microsoft-IIS|cloudflare|AmazonS3|gunicorn|LiteSpeed|openresty)[^\r\n]*\r\n.*\{"detail":"Method Not Allowed"\}$'
+        invert_match: false
+    confidence: High
+    comment: "OPTIONS / gets FastAPI's JSON 405 body {\"detail\":\"Method Not Allowed\"} with lower-case header names, under a Server header that names Apache, nginx, IIS, Cloudflare, Amazon S3 or gunicorn, none of which produce that body or lower-case headers. Matched: Krawl 3.0.0 (2026-12)."
+  - name: krawl-lowercase-headers-foreign-server
+    id: 2973
+    port: 80
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\n(?:[a-z0-9-]+: [^\r\n]*\r\n)*server: (?:Apache/|nginx/|Microsoft-IIS/|cloudflare|AmazonS3|gunicorn/)'
+        invert_match: false
+    confidence: Medium
+    comment: "Every response header name is lower case (uvicorn) while the Server header, chosen at random per response, names Apache, nginx, IIS, Cloudflare, Amazon S3 or gunicorn; those products send canonical 'Server:' and 'Date:' over HTTP/1.1. Medium: any uvicorn application that sets such a Server header would match. Matched: Krawl 3.0.0 (2026-12)."
+  - name: krawl-robots-bait-list
+    id: 2974
+    port: 80
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /robots.txt HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\n.*Disallow: /api/v1/users\nDisallow: /api/v2/secrets\nDisallow: /api/search\nDisallow: /api/sql\nDisallow: /api/database\nDisallow: /\.env\nDisallow: /credentials\.txt\nDisallow: /passwords\.txt'
+        invert_match: false
+    confidence: High
+    comment: "Krawl's default robots.txt advertises its bait paths in a fixed order (/api/v1/users, /api/v2/secrets, /api/search, /api/sql, /api/database, /.env, /credentials.txt, /passwords.txt). Operators can edit the file. Matched: Krawl 3.0.0 (2026-12)."
+  - name: krawl-server-status-decoy
+    id: 2975
+    port: 80
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /server-status HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\n(?:[a-z0-9-]+: [^\r\n]*\r\n)+\r\n<!DOCTYPE html><html><head><title>Apache Status</title></head><body><h1>Apache Server Status for localhost \(via 127\.0\.0\.1\)</h1><dl><dt>Server Version: Apache/'
+        invert_match: false
+    confidence: High
+    comment: "/server-status returns a one-line imitation of Apache mod_status (for localhost via 127.0.0.1, a few summary lines, Apache version chosen at random per request) with lower-case headers and no Server header. Genuine mod_status names the server host and address, sends canonical headers and a full scoreboard, and normally refuses remote clients. Matched: Krawl 3.0.0 (2026-12)."
+  - name: krawl-imds-labelled-fake-credentials
+    id: 2976
+    port: 80
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /latest/meta-data/iam/security-credentials/ HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\n.*"accessKeyId": "AKIA-FAKE-[0-9A-F]+",\s*"secretAccessKey": "fake-secret-'
+        invert_match: false
+    confidence: High
+    comment: "The bundled deception page for the EC2 instance-metadata credentials path returns JSON whose key ID and secret are labelled FAKE / fake-secret. A genuine metadata service lists role names at this path and is not reached on an ordinary web server's port 80. Matched: Krawl 3.0.0 (2026-12)."
+  - name: krawl-ai-page-cache-timing-lowercase-headers
+    id: 2977
+    port: 80
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /hd-{{rand}}.html HTTP/1.1\r\nHost: x\r\nUser-Agent: Mozilla/5.0\r\nAccept: */*\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: "(?s).*"
+        invert_match: false
+        min_response_ms: 1000
+      - input_type: string
+        input: "GET /hd-{{rand}}.html HTTP/1.1\r\nHost: x\r\nUser-Agent: Mozilla/5.0\r\nAccept: */*\r\nConnection: close\r\n\r"
+        reconnect: true
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\n(?:[a-z0-9-]+: [^\r\n]*\r\n)*server: '
+        invert_match: false
+        faster_than_step: 1
+        speedup_factor: 10
+    confidence: Medium
+    comment: "AI mode only (ai.enabled): Krawl asks the language model for a page for each new ordinary path and stores it, so a new random path (/hd-<random token>.html) is slow and the same request on a new connection is served from the database at once, with uvicorn's lower-case headers and a Server header. Step 1 must take at least 1000 ms (qwen2.5:3b on CPU took about 90 to 150 s; a hosted model is faster but still well above a static page), step 2 must be ten times faster. Run with a long timeout (-timeout 300 in the lab): Krawl holds the connection open while the model writes, so with the default timeout step 1 gets no reply and the signature does not match. Each run adds one generated page and counts towards ai.max_daily_requests; when the daily limit is reached Krawl serves the maze instead and the signature does not match. Matched: Krawl 3.0.0 with qwen2.5:3b via Ollama (2026-12)."
