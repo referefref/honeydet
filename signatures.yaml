@@ -25307,3 +25307,20 @@ signatures:
         invert_match: false
     confidence: Medium
     comment: "/api/tags lists the built-in models deepseek-r1:32b (with the fixed modified_at 2025-03-23T10:26:06.7014489+08:00), deepseek-r1:14b, deepseek-r1:671b and qwq:latest. Genuine Ollama lists the models actually pulled, with their own modification times. Medium: the list is in the source code (model_info.go) and an operator can change it. Matched: Ollama-Honeypot f66575e (2025-03-29), Go 1.27.3 build, with and without an OpenAI-compatible back end (qwen2.5:3b via Ollama) (2026-12)."
+  - name: deceive-ssh-asyncssh-rsa-only-ubuntu-8.2p1-banner
+    id: 3040
+    port: 22
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: ""
+        output_match_type: regex
+        output: '^SSH-2\.0-OpenSSH_8\.2p1 Ubuntu-4ubuntu0\.3$'
+        invert_match: false
+      - input_type: string
+        input: "SSH-2.0-OpenSSH_9.2p1\r"
+        output_match_type: regex
+        output: '(?s)ecdh-sha2-1\.3\.132\.0\.10,[^\x00]*,ext-info-s,kex-strict-s-v00@openssh\.com.{4}rsa-sha2-256,rsa-sha2-512,ssh-rsa-sha224@ssh\.com,ssh-rsa-sha256@ssh\.com,ssh-rsa-sha384@ssh\.com,ssh-rsa-sha512@ssh\.com,ssh-rsa.{4}chacha20-poly1305@openssh\.com,'
+        invert_match: false
+    confidence: Medium
+    comment: "DECEIVE's SSH server is asyncssh behind the identification string of its configuration template, 'SSH-2.0-OpenSSH_8.2p1 Ubuntu-4ubuntu0.3' (Ubuntu 20.04). Its KEXINIT is asyncssh's: key exchange methods no OpenSSH release offers (ecdh-sha2-1.3.132.0.10), ext-info-s and kex-strict-s-v00@openssh.com (OpenSSH 8.2p1 predates both), and only the RSA host key the README tells operators to create, offered under the ssh.com names ssh-rsa-sha224@ssh.com and friends. Ubuntu 20.04's OpenSSH 8.2p1 offers RSA, ECDSA and Ed25519 host keys and none of the ssh.com names. Medium: server_version_string is a configuration option. Matched: DECEIVE cce98f3 (asyncssh 2.23.0) (2026-12)."
