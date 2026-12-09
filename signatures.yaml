@@ -24946,3 +24946,123 @@ signatures:
         invert_match: false
     confidence: High
     comment: "GET /metrics on the HoneyMCP dashboard API returns the attack summary (total_attacks, attacks_last_24h, critical_threats, unique_tools, unique_sessions) without authentication. Code behaviour; only when the dashboard API is exposed on a network address. Matched: HoneyMCP 0.1.8 (85a58ea) on FastMCP 3.0.0b1 / MCP SDK 1.25.0 (2026-12)."
+  - name: promptpot-ollama-root-http10
+    id: 3000
+    port: 11434
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.0 200 OK\r\nServer: Ollama/[0-9.]+\r\n.*\r\n\r\nOllama is running$'
+        invert_match: false
+    confidence: High
+    comment: "The Ollama profile answers an HTTP/1.1 request with an HTTP/1.0 status line (Python's http.server) and a Server: Ollama/0.5.7 header before the banner 'Ollama is running'. Genuine Ollama (Go net/http with Gin; 0.40.21 tested) replies HTTP/1.1 and sends no Server header. The Server text is configurable (profiles.ollama.server), the HTTP/1.0 status line is not. Matched: PromptPot 0.2.0 (tag v0.2.0, 83c90e2), default profiles (2026-12)."
+  - name: promptpot-ollama-generate-unknown-model
+    id: 3001
+    port: 11434
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "POST /api/generate HTTP/1.1\r\nHost: x\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: 64\r\n\r\n{\"model\":\"honeydet-probe-model\",\"prompt\":\"probe\",\"stream\":false}\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.[01] 200 OK\r\n.*\r\n\r\n\{"model": ?"honeydet-probe-model",.*"done": ?true'
+        invert_match: false
+    confidence: High
+    comment: "POST /api/generate naming a model that does not exist returns 200 with an empty, finished generation that echoes the model name. Genuine Ollama returns 404 {\"error\":\"model '<name>' not found\"} without loading anything. Behavioural: also holds behind a reverse proxy that rewrites the status line. Matched: PromptPot 0.2.0 (tag v0.2.0, 83c90e2), default profiles (2026-12)."
+  - name: promptpot-ollama-tags-name-digest
+    id: 3002
+    port: 11434
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /api/tags HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.[01] 200 OK\r\n.*"name": ?"llama3\.1:8b".*"modified_at": ?"2026-06-29T12:18:03\.000000Z".*"digest": ?"sha256:8754b77c7eee26e4145b5d20073c32e595c3ecb1a1a7d257df257479ab27c7cf"'
+        invert_match: false
+    confidence: Medium
+    comment: "/api/tags lists the default model llama3.1:8b with the fixed modified_at 2026-06-29T12:18:03.000000Z and a digest that is the SHA-256 of the model name itself (not of a model manifest), so the digest of every listed model can be computed from its name. Genuine Ollama lists the models actually pulled, with their manifest digests and real modification times. Medium: depends on the default model list (PROMPTPOT_MODELS). Matched: PromptPot 0.2.0 (tag v0.2.0, 83c90e2), default profiles (2026-12)."
+  - name: promptpot-ollama-unknown-path-json
+    id: 3003
+    port: 11434
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /hd-{{rand}} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.0 404 Not Found\r\n.*\r\n\r\n\{"error": "not found"\}$'
+        invert_match: false
+    confidence: High
+    comment: "An unknown path on the Ollama port returns 404 over HTTP/1.0 with the JSON body {\"error\": \"not found\"} (Python json spacing). Genuine Ollama answers unknown paths with Gin's text '404 page not found' (text/plain) over HTTP/1.1. The same 404 body is returned on every PromptPot profile. Matched: PromptPot 0.2.0 (tag v0.2.0, 83c90e2), default profiles (2026-12)."
+  - name: promptpot-lmstudio-root
+    id: 3004
+    port: 1234
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.0 200 OK\r\nServer: LM Studio/[0-9.]+\r\n.*\r\n\r\n\{"status": "ok", "service": "lmstudio"\}$'
+        invert_match: false
+    confidence: High
+    comment: "The LM Studio profile answers GET / over HTTP/1.0 with Server: LM Studio/0.3.17 and the JSON {\"status\": \"ok\", \"service\": \"lmstudio\"}. Current HTTP servers (Node, Go, uvicorn, aiohttp) answer an HTTP/1.1 request with HTTP/1.1. Not compared with a genuine LM Studio server (closed-source desktop application). Matched: PromptPot 0.2.0 (tag v0.2.0, 83c90e2), default profiles (2026-12)."
+  - name: promptpot-vllm-uvicorn-http10
+    id: 3005
+    port: 8000
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.0 200 OK\r\nServer: uvicorn\r\n.*\r\n\r\n\{"status": "ok", "service": "[a-z-]+"\}$'
+        invert_match: false
+    confidence: High
+    comment: "The vLLM profile claims Server: uvicorn but answers HTTP/1.0 with capitalised headers and a {\"status\": \"ok\", \"service\": \"vllm\"} root document. uvicorn always replies HTTP/1.1 with lower-case headers (server: uvicorn), and a vLLM or FastAPI server answers GET / with 404 {\"detail\":\"Not Found\"}. Also matches the 'openai' profile. Matched: PromptPot 0.2.0 (tag v0.2.0, 83c90e2), default profiles (2026-12)."
+  - name: promptpot-vllm-chat-unknown-model
+    id: 3006
+    port: 8000
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "POST /v1/chat/completions HTTP/1.1\r\nHost: x\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: 79\r\n\r\n{\"model\":\"honeydet-probe-model\",\"messages\":[{\"role\":\"user\",\"content\":\"probe\"}]}\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.[01] 200 OK\r\n.*\r\n\r\n\{"id": ?"chatcmpl-[0-9a-f]{12}", ?"object": ?"chat\.completion", ?"created": ?[0-9]+, ?"model": ?"honeydet-probe-model"'
+        invert_match: false
+    confidence: High
+    comment: "POST /v1/chat/completions naming a model that does not exist returns 200 with an empty assistant message, a 12-hex-digit chatcmpl id and the requested model name echoed. vLLM and Ollama return 404 for an unknown model (vLLM: 'The model ... does not exist'). Behavioural: also holds behind a proxy. Matched: PromptPot 0.2.0 (tag v0.2.0, 83c90e2), default profiles (2026-12)."
+  - name: promptpot-gradio-root
+    id: 3007
+    port: 7860
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.0 200 OK\r\nServer: uvicorn\r\n.*\r\n\r\n<!doctype html><title>Gradio</title><div id="root"></div><script>window\.gradio_config='
+        invert_match: false
+    confidence: High
+    comment: "The Gradio profile serves a one-line page (113 bytes) with window.gradio_config={version:'4.44.0'} over HTTP/1.0 with Server: uvicorn. A genuine Gradio app (6.33.0 tested) is served by uvicorn over HTTP/1.1 with lower-case headers and a full front-end page of about 48 KB. The page is configurable (profiles.gradio.html); the status line is not. Matched: PromptPot 0.2.0 (tag v0.2.0, 83c90e2), default profiles (2026-12)."
+  - name: promptpot-comfyui-aiohttp-http10
+    id: 3008
+    port: 8188
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /system_stats HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.0 200 OK\r\nServer: Python/[0-9.]+ aiohttp/[0-9.]+\r\n.*\r\n\r\n\{"system": \{"os": "linux", "python_version"'
+        invert_match: false
+    confidence: High
+    comment: "The ComfyUI profile claims Server: Python/3.11 aiohttp/3.9.5 but answers HTTP/1.0, with the Server header first, and a short /system_stats without the comfyui_version and RAM fields. aiohttp always replies HTTP/1.1 with Server last; genuine ComfyUI (0.47.0 on aiohttp 3.14.5 tested) reports comfyui_version, ram_total and ram_free. Matched: PromptPot 0.2.0 (tag v0.2.0, 83c90e2), default profiles (2026-12)."
+  - name: promptpot-comfyui-empty-prompt-accepted
+    id: 3009
+    port: 8188
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "POST /prompt HTTP/1.1\r\nHost: x\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{}\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.[01] 200 OK\r\n.*\r\n\r\n\{"prompt_id": ?"[0-9a-f-]{36}", ?"number": ?0, ?"node_errors": ?\{\}\}'
+        invert_match: false
+    confidence: High
+    comment: "POST /prompt with an empty JSON object is accepted with 200, a new prompt_id and queue number 0. Genuine ComfyUI rejects it with 400 {\"error\": {\"type\": \"no_prompt\", \"message\": \"No prompt provided\", ...}}. Behavioural: also holds behind a proxy. Matched: PromptPot 0.2.0 (tag v0.2.0, 83c90e2), default profiles (2026-12)."
