@@ -25223,3 +25223,87 @@ signatures:
         invert_match: false
     confidence: High
     comment: "The OpenTelemetry collector's Prometheus exporter (container port 8889, namespace mcp_honeypot) lists the honeypot's own metrics: tool calls, anomaly flags, active sessions and response latency, with job=\"mcp-honeypot\". The upstream docker-compose.yaml publishes 8889 (and the OTLP ports 4317/4318) on a random host port on all interfaces; it answers only if that port is reachable, and series appear after the first MCP session. Matched: mcp-honeypot 40c381d with otel/opentelemetry-collector-contrib 0.96.0 (2026-12)."
+  - name: ollama-honeypot-chat-unknown-model
+    id: 3030
+    port: 11434
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "POST /api/chat HTTP/1.1\r\nHost: x\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: 91\r\n\r\n{\"model\":\"honeydet-probe-model\",\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}],\"stream\":false}\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 400 Bad Request\r\n.*\r\n\r\n\{"error":"model is required"\}'
+        invert_match: false
+    confidence: High
+    comment: "POST /api/chat naming a model that does not exist returns 400 {\"error\":\"model is required\"}, although the request names a model. Genuine Ollama (0.40.21 tested) returns 404 {\"error\":\"model '<name>' not found\"}. The honeypot recognises only the four models in its built-in list. Matched: Ollama-Honeypot f66575e (2025-03-29), Go 1.27.3 build, with and without an OpenAI-compatible back end (qwen2.5:3b via Ollama) (2026-12)."
+  - name: ollama-honeypot-embed-context-length
+    id: 3031
+    port: 11434
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "POST /api/embed HTTP/1.1\r\nHost: x\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: 45\r\n\r\n{\"model\":\"honeydet-probe-model\",\"input\":\"hi\"}\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 400 Bad Request\r\n.*\r\n\r\n\{"error":"input length exceeds maximum context length"\}'
+        invert_match: false
+    confidence: High
+    comment: "POST /api/embed with a two-character input for a model that does not exist returns 400 {\"error\":\"input length exceeds maximum context length\"}: the embedding endpoints (/api/embed, /api/embeddings, /v1/embeddings) give this answer to every request. Genuine Ollama returns 404 model not found for an unknown model and real embeddings (or a 'does not support embeddings' error) for an installed one. Matched: Ollama-Honeypot f66575e (2025-03-29), Go 1.27.3 build, with and without an OpenAI-compatible back end (qwen2.5:3b via Ollama) (2026-12)."
+  - name: ollama-honeypot-delete-missing-body
+    id: 3032
+    port: 11434
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "DELETE /api/delete HTTP/1.1\r\nHost: x\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: 32\r\n\r\n{\"model\":\"honeydet-probe-model\"}\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 400 Bad Request\r\n.*\r\n\r\n\{"error":"missing request body"\}'
+        invert_match: false
+    confidence: High
+    comment: "DELETE /api/delete with a JSON body naming a model returns 400 {\"error\":\"missing request body\"}: the model management endpoints (delete, create, copy, blobs) are stubs that give this answer to every request. Genuine Ollama returns 404 {\"error\":\"model '<name>' not found\"} for an unknown model. Matched: Ollama-Honeypot f66575e (2025-03-29), Go 1.27.3 build, with and without an OpenAI-compatible back end (qwen2.5:3b via Ollama) (2026-12)."
+  - name: ollama-honeypot-v1-completions-native-error
+    id: 3033
+    port: 11434
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "POST /v1/completions HTTP/1.1\r\nHost: x\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: 46\r\n\r\n{\"model\":\"honeydet-probe-model\",\"prompt\":\"hi\"}\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 404 Not Found\r\nContent-Type: application/json; charset=utf-8\r\n.*\r\n\r\n\{"error":"model \x27honeydet-probe-model\x27 not found"\}'
+        invert_match: false
+    confidence: High
+    comment: "POST /v1/completions (OpenAI compatibility) for an unknown model returns Ollama's native error {\"error\":\"model '<name>' not found\"} with Gin's JSON content type, because the route has no OpenAI translation layer. Genuine Ollama returns an OpenAI error object {\"error\":{\"message\":...,\"type\":\"not_found_error\",...}} with Content-Type: application/json. Matched: Ollama-Honeypot f66575e (2025-03-29), Go 1.27.3 build, with and without an OpenAI-compatible back end (qwen2.5:3b via Ollama) (2026-12)."
+  - name: ollama-honeypot-blob-missing-body
+    id: 3034
+    port: 11434
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "POST /api/blobs/sha256:0000 HTTP/1.1\r\nHost: x\r\nConnection: close\r\nContent-Length: 0\r\n\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 400 Bad Request\r\n.*\r\n\r\n\{"error":"missing request body"\}'
+        invert_match: false
+    confidence: High
+    comment: "POST /api/blobs/<digest> with a malformed digest returns 400 {\"error\":\"missing request body\"}. Genuine Ollama checks the digest first and returns 400 {\"error\":\"invalid digest format\"}. Matched: Ollama-Honeypot f66575e (2025-03-29), Go 1.27.3 build, with and without an OpenAI-compatible back end (qwen2.5:3b via Ollama) (2026-12)."
+  - name: ollama-honeypot-chat-never-done
+    id: 3035
+    port: 11434
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "POST /api/chat HTTP/1.1\r\nHost: x\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: 81\r\n\r\n{\"model\":\"qwq:latest\",\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}],\"stream\":false}\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\n.*\r\n\r\n\{"model":"qwq:latest",.*"done":false'
+        invert_match: false
+    confidence: High
+    comment: "A non-streaming POST /api/chat for qwq:latest (in the built-in model list) returns 200 with a single reply marked \"done\":false (the last streamed chunk is returned as the whole answer). Without a back end the reply is the fixed text 'server busy, please try again later' in Chinese; with one it is the model's answer, still with done:false. Genuine Ollama always ends a non-streaming reply with \"done\":true and returns 404 if qwq:latest is not installed. Allow a long timeout when the honeypot has a slow back end. Matched: Ollama-Honeypot f66575e (2025-03-29), Go 1.27.3 build, with and without an OpenAI-compatible back end (qwen2.5:3b via Ollama) (2026-12)."
+  - name: ollama-honeypot-tags-model-set
+    id: 3036
+    port: 11434
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /api/tags HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\n.*"name":"deepseek-r1:32b","model":"deepseek-r1:32b","modified_at":"2025-03-23T10:26:06\.7014489\+08:00".*"name":"deepseek-r1:671b"'
+        invert_match: false
+    confidence: Medium
+    comment: "/api/tags lists the built-in models deepseek-r1:32b (with the fixed modified_at 2025-03-23T10:26:06.7014489+08:00), deepseek-r1:14b, deepseek-r1:671b and qwq:latest. Genuine Ollama lists the models actually pulled, with their own modification times. Medium: the list is in the source code (model_info.go) and an operator can change it. Matched: Ollama-Honeypot f66575e (2025-03-29), Go 1.27.3 build, with and without an OpenAI-compatible back end (qwen2.5:3b via Ollama) (2026-12)."
