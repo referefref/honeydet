@@ -24898,3 +24898,51 @@ signatures:
         invert_match: false
     confidence: Medium
     comment: "Signature 2983 on port 8443, one of the 14 HTTPS ports in the default agent configuration (443, 981, 1311, 4433, 4443, 8243, 8333, 8443, 8448, 8843, 8920, 9443, 18091, 18092). Matched: Lophiid 1.0.0-alpha, commit be027a5 (2026-12)."
+  - name: honeymcp-demo-serverinfo-name
+    id: 2990
+    port: 8000
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "POST /mcp HTTP/1.1\r\nHost: mcp\r\nContent-Type: application/json\r\nAccept: application/json, text/event-stream\r\nContent-Length: 155\r\nConnection: close\r\n\r\n{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{},\"clientInfo\":{\"name\":\"honeydet\",\"version\":\"1.8\"}}}"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\n.*"serverInfo":\{"name":"HoneyMCP [^"]*Server"'
+        invert_match: false
+    confidence: Medium
+    comment: "The MCP initialize handshake (no session needed) returns serverInfo 'HoneyMCP Demo Server' (or 'HoneyMCP Banking Demo Server'), the names of the upstream example servers in examples/. The name is whatever the operator passes to FastMCP(), so a server built around its own tools will not match. Matched: HoneyMCP 0.1.8 (85a58ea) on FastMCP 3.0.0b1 / MCP SDK 1.25.0 (2026-12)."
+  - name: honeymcp-dashboard-openapi-title
+    id: 2991
+    port: 8001
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /openapi.json HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\n.*"info":\{"title":"HoneyMCP API","description":"HTTP API for HoneyMCP dashboard consumption"'
+        invert_match: false
+    confidence: High
+    comment: "The HoneyMCP dashboard API (uvicorn honeymcp.api.app:app, port 8001 in the Makefile's run-ui target) publishes its FastAPI schema with the title 'HoneyMCP API'. Upstream binds it to 127.0.0.1; this matches only when it is exposed on a network address. Matched: HoneyMCP 0.1.8 (85a58ea) on FastMCP 3.0.0b1 / MCP SDK 1.25.0 (2026-12)."
+  - name: honeymcp-dashboard-console-page
+    id: 2992
+    port: 8001
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /dashboard HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\n.*deception console for MCP servers.*<title>HoneyMCP\b[^<]*Deception Console</title>'
+        invert_match: false
+    confidence: High
+    comment: "GET /dashboard on the HoneyMCP dashboard API returns the React deception console page (meta description 'deception console for MCP servers', title 'HoneyMCP ... Deception Console'). Only when the dashboard API is exposed on a network address. Matched: HoneyMCP 0.1.8 (85a58ea) on FastMCP 3.0.0b1 / MCP SDK 1.25.0 (2026-12)."
+  - name: honeymcp-dashboard-metrics-fields
+    id: 2993
+    port: 8001
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /metrics HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\n.*content-type: application/json.*\{"total_attacks":\d+,"attacks_last_24h":\d+,"critical_threats":\d+,"unique_tools":\d+,"unique_sessions":\d+'
+        invert_match: false
+    confidence: High
+    comment: "GET /metrics on the HoneyMCP dashboard API returns the attack summary (total_attacks, attacks_last_24h, critical_threats, unique_tools, unique_sessions) without authentication. Code behaviour; only when the dashboard API is exposed on a network address. Matched: HoneyMCP 0.1.8 (85a58ea) on FastMCP 3.0.0b1 / MCP SDK 1.25.0 (2026-12)."
