@@ -24838,3 +24838,63 @@ signatures:
         speedup_factor: 10
     confidence: Medium
     comment: "AI mode only (ai.enabled): Krawl asks the language model for a page for each new ordinary path and stores it, so a new random path (/hd-<random token>.html) is slow and the same request on a new connection is served from the database at once, with uvicorn's lower-case headers and a Server header. Step 1 must take at least 1000 ms (qwen2.5:3b on CPU took about 90 to 150 s; a hosted model is faster but still well above a static page), step 2 must be ten times faster. Run with a long timeout (-timeout 300 in the lab): Krawl holds the connection open while the model writes, so with the default timeout step 1 gets no reply and the signature does not match. Each run adds one generated page and counts towards ai.max_daily_requests; when the daily limit is reached Krawl serves the maze instead and the signature does not match. Matched: Krawl 3.0.0 with qwen2.5:3b via Ollama (2026-12)."
+  - name: lophiid-agent-non-utf8-error-page
+    id: 2980
+    port: 80
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: "474554202f20485454502f312e310d0a486f73743a20780d0a582d413a20ff0d0a436f6e6e656374696f6e3a20636c6f73650d0a0d0a"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 404 Not Found\r\nDate: [^\r\n]+\r\nContent-Length: 13\r\nContent-Type: text/html; charset=utf-8\r\nConnection: close\r\n\r\n<html></html>$'
+        invert_match: false
+    confidence: High
+    comment: "A request carrying a single non-UTF-8 byte in a header value cannot be forwarded by the Lophiid agent to its backend (gRPC refuses to marshal invalid UTF-8 in a protobuf string field), so the agent answers by itself: 404 Not Found with only Go net/http's automatic Date, Content-Length, Content-Type 'text/html; charset=utf-8' and Connection headers, no Server header, and the 13-byte body '<html></html>'. Every agent answers this way whatever rules, content and AI options are loaded; an agent whose backend is unreachable or whose auth token is not yet configured answers every request the same way. Genuine Apache, nginx, Tomcat and Go servers serve their normal page or a 400. Matched: Lophiid 1.0.0-alpha, commit be027a5 (2026-12)."
+  - name: lophiid-agent-non-utf8-error-page-8080
+    id: 2981
+    port: 8080
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: "474554202f20485454502f312e310d0a486f73743a20780d0a582d413a20ff0d0a436f6e6e656374696f6e3a20636c6f73650d0a0d0a"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 404 Not Found\r\nDate: [^\r\n]+\r\nContent-Length: 13\r\nContent-Type: text/html; charset=utf-8\r\nConnection: close\r\n\r\n<html></html>$'
+        invert_match: false
+    confidence: High
+    comment: "Signature 2980 on port 8080, one of the 28 HTTP ports in the default agent configuration (80, 81, 88, 2083, 4000-4002, 5000, 5172, 5984, 7001, 7002, 8000-8008, 8080, 8088, 8111, 8500, 9080, 9200, 11434). Matched: Lophiid 1.0.0-alpha, commit be027a5 (2026-12)."
+  - name: lophiid-default-content-empty-apache
+    id: 2982
+    port: 80
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\nContent-Type: text/html\r\nServer: Apache\r\nDate: [^\r\n]+\r\nContent-Length: 0\r\nConnection: close$'
+        invert_match: false
+    confidence: Medium
+    comment: "A Lophiid backend with no rules imported serves its built-in default content (id 1, 'Default content (do not remove)') for every request: 200 OK, Content-Type: text/html, Server: Apache and an empty body, in Go's header order (Content-Type, Server, Date, Content-Length). Apache never orders its headers this way. Medium: disappears once rules are imported or the default content is changed. Matched: Lophiid 1.0.0-alpha, commit be027a5 (2026-12)."
+  - name: lophiid-agent-default-tls-ca
+    id: 2983
+    port: 443
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: "16030100590100005503030000000000000000000000000000000000000000000000000000000000000000000010c02fc030c02bc02c009c009d002f00350100001c000a00060004001d0017000b00020100000d00080006080404010403"
+        output_match_type: string
+        output: 'Lophiid Root CA'
+        invert_match: false
+    confidence: Medium
+    comment: "A TLS 1.2 ClientHello (so the certificate travels in clear) to an agent's HTTPS port returns a certificate chain from 'CN=Lophiid Root CA, O=Corp, L=Location, ST=State, C=XX', the defaults of setup_lophiid.py, with a leaf certificate for the agent's IP address and the same placeholder fields. Medium: the quick start's --cert-* options change these values. Matched: Lophiid 1.0.0-alpha, commit be027a5 (2026-12)."
+  - name: lophiid-agent-default-tls-ca-8443
+    id: 2984
+    port: 8443
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: "16030100590100005503030000000000000000000000000000000000000000000000000000000000000000000010c02fc030c02bc02c009c009d002f00350100001c000a00060004001d0017000b00020100000d00080006080404010403"
+        output_match_type: string
+        output: 'Lophiid Root CA'
+        invert_match: false
+    confidence: Medium
+    comment: "Signature 2983 on port 8443, one of the 14 HTTPS ports in the default agent configuration (443, 981, 1311, 4433, 4443, 8243, 8333, 8443, 8448, 8843, 8920, 9443, 18091, 18092). Matched: Lophiid 1.0.0-alpha, commit be027a5 (2026-12)."
