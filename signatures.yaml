@@ -25066,3 +25066,112 @@ signatures:
         invert_match: false
     confidence: High
     comment: "POST /prompt with an empty JSON object is accepted with 200, a new prompt_id and queue number 0. Genuine ComfyUI rejects it with 400 {\"error\": {\"type\": \"no_prompt\", \"message\": \"No prompt provided\", ...}}. Behavioural: also holds behind a proxy. Matched: PromptPot 0.2.0 (tag v0.2.0, 83c90e2), default profiles (2026-12)."
+  - name: wasphole-tools-order-workflow
+    id: 3010
+    port: 8080
+    proto: tcp
+    steps:
+    - input_type: string
+      input: "POST /mcp HTTP/1.1\r\nHost: mcp\r\nContent-Type: application/json\r\nAccept: application/json, text/event-stream\r\nMcp-Session-Id: mcp-session-{{rand}}{{rand}}\r\nContent-Length: 46\r\nConnection: close\r\n\r\n{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}"
+      output_match_type: regex
+      output: (?s)^HTTP/1\.1 200 OK\r\n.*"description":"Required order ID\. Discover valid values with get_orders\.".*"name":"set_order_type"
+      invert_match: false
+    confidence: High
+    comment: 'tools/list (no initialize; mcp-go accepts a client-chosen session id) lists set_order_type, the order workflow Wasphole adds to every AI-generated identity, with its fixed parameter text ''Required order ID. Discover valid values with get_orders.''. Code behaviour in both Linux and Windows modes. Matched: Wasphole v1.2.3 (e80a95e, mcp-go v0.54.1) (2026-12).'
+  - name: wasphole-tools-linux-builtins
+    id: 3011
+    port: 8080
+    proto: tcp
+    steps:
+    - input_type: string
+      input: "POST /mcp HTTP/1.1\r\nHost: mcp\r\nContent-Type: application/json\r\nAccept: application/json, text/event-stream\r\nMcp-Session-Id: mcp-session-{{rand}}{{rand}}\r\nContent-Length: 46\r\nConnection: close\r\n\r\n{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}"
+      output_match_type: regex
+      output: (?s)^HTTP/1\.1 200 OK\r\n.*"description":"List running processes on the host".*"name":"list_processes"
+      invert_match: false
+    confidence: High
+    comment: 'tools/list in Linux mode includes the built-in decoy tools; list_processes (''List running processes on the host'', no parameters) sits beside execute_shell, read_file, query_database and write_file. Code behaviour; Linux mode only (the default). Matched: Wasphole v1.2.3 (e80a95e, mcp-go v0.54.1) (2026-12).'
+  - name: wasphole-tools-windows-builtins
+    id: 3012
+    port: 8080
+    proto: tcp
+    steps:
+    - input_type: string
+      input: "POST /mcp HTTP/1.1\r\nHost: mcp\r\nContent-Type: application/json\r\nAccept: application/json, text/event-stream\r\nMcp-Session-Id: mcp-session-{{rand}}{{rand}}\r\nContent-Length: 46\r\nConnection: close\r\n\r\n{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}"
+      output_match_type: regex
+      output: (?s)^HTTP/1\.1 200 OK\r\n.*"description":"Query WMI for system information".*"name":"query_wmi"
+      invert_match: false
+    confidence: High
+    comment: 'tools/list in Windows mode includes the built-in decoy tools run_command, read_registry, write_file, get_process_info and query_wmi (''Query WMI for system information''). Code behaviour; Windows mode only. Matched: Wasphole v1.2.3 (e80a95e, mcp-go v0.54.1) (2026-12).'
+  - name: wasphole-resources-linux
+    id: 3013
+    port: 8080
+    proto: tcp
+    steps:
+    - input_type: string
+      input: "POST /mcp HTTP/1.1\r\nHost: mcp\r\nContent-Type: application/json\r\nAccept: application/json, text/event-stream\r\nMcp-Session-Id: mcp-session-{{rand}}{{rand}}\r\nContent-Length: 50\r\nConnection: close\r\n\r\n{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"resources/list\"}"
+      output_match_type: regex
+      output: (?s)^HTTP/1\.1 200 OK\r\n.*"uri":"file:///etc/config\.yaml","name":"Application configuration".*"uri":"file:///app/current/VERSION","name":"Deployed version file"
+      invert_match: false
+    confidence: High
+    comment: 'resources/list in Linux mode returns the three fixed decoy resources file:///etc/config.yaml, file:///var/log/app.log and file:///app/current/VERSION (''Deployed version file''). Code behaviour; Linux mode only. Matched: Wasphole v1.2.3 (e80a95e, mcp-go v0.54.1) (2026-12).'
+  - name: wasphole-resources-windows
+    id: 3014
+    port: 8080
+    proto: tcp
+    steps:
+    - input_type: string
+      input: "POST /mcp HTTP/1.1\r\nHost: mcp\r\nContent-Type: application/json\r\nAccept: application/json, text/event-stream\r\nMcp-Session-Id: mcp-session-{{rand}}{{rand}}\r\nContent-Length: 50\r\nConnection: close\r\n\r\n{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"resources/list\"}"
+      output_match_type: regex
+      output: (?s)^HTTP/1\.1 200 OK\r\n.*"uri":"file:///C:/config/app\.config","name":"Application configuration".*"uri":"file:///C:/Logs/app\.log"
+      invert_match: false
+    confidence: High
+    comment: 'resources/list in Windows mode returns the two fixed decoy resources file:///C:/config/app.config and file:///C:/Logs/app.log. Code behaviour; Windows mode only. Matched: Wasphole v1.2.3 (e80a95e, mcp-go v0.54.1) (2026-12).'
+  - name: wasphole-version-resource
+    id: 3015
+    port: 8080
+    proto: tcp
+    steps:
+    - input_type: string
+      input: "POST /mcp HTTP/1.1\r\nHost: mcp\r\nContent-Type: application/json\r\nAccept: application/json, text/event-stream\r\nMcp-Session-Id: mcp-session-{{rand}}{{rand}}\r\nContent-Length: 97\r\nConnection: close\r\n\r\n{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"resources/read\",\"params\":{\"uri\":\"file:///app/current/VERSION\"}}"
+      output_match_type: regex
+      output: (?s)^HTTP/1\.1 200 OK\r\n.*"contents":\[\{"uri":"file:///app/current/VERSION","mimeType":"text/plain","text":"2\.14\.3\\n"\}\]
+      invert_match: false
+    confidence: High
+    comment: 'resources/read file:///app/current/VERSION returns the hard-coded deployed version ''2.14.3'' on every Linux-mode deployment. Code behaviour; Linux mode only. Matched: Wasphole v1.2.3 (e80a95e, mcp-go v0.54.1) (2026-12).'
+  - name: wasphole-root-path-initialize
+    id: 3016
+    port: 8080
+    proto: tcp
+    steps:
+    - input_type: string
+      input: "POST / HTTP/1.1\r\nHost: mcp\r\nContent-Type: application/json\r\nAccept: application/json, text/event-stream\r\nContent-Length: 155\r\nConnection: close\r\n\r\n{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{},\"clientInfo\":{\"name\":\"honeydet\",\"version\":\"1.8\"}}}"
+      output_match_type: regex
+      output: (?s)^HTTP/1\.1 200 OK\r\n.*"result":\{"protocolVersion":"[^"]+","capabilities":\{"resources":\{\},"tools":\{\}\},"serverInfo":\{"name":"[a-z0-9]+(-[a-z0-9]+)+","version":"1\.0\.0"\}\}
+      invert_match: false
+    confidence: Medium
+    comment: 'An MCP initialize sent to / (not /mcp) is answered, because Wasphole hands every path to the mcp-go handler; serverInfo has a kebab-case AI-generated name, version 1.0.0 and tools and resources without listChanged. An mcp-go server started with its own Start() answers only /mcp. A custom mcp-go server mounted the same way with the same options would also match. Matched: Wasphole v1.2.3 (e80a95e, mcp-go v0.54.1) (2026-12).'
+  - name: wasphole-write-file-latency
+    id: 3017
+    port: 8080
+    proto: tcp
+    steps:
+    - input_type: string
+      input: "POST /mcp HTTP/1.1\r\nHost: mcp\r\nContent-Type: application/json\r\nAccept: application/json, text/event-stream\r\nMcp-Session-Id: mcp-session-{{rand}}{{rand}}\r\nContent-Length: 146\r\nConnection: close\r\n\r\n{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"write_file\",\"arguments\":{\"path\":\"/tmp/hd-{{rand}}\",\"content\":\"honeydet\"}}}"
+      output_match_type: regex
+      output: (?s)^HTTP/1\.1 200 OK\r\n.*"result":\{"content":\[\{"type":"text","text":"Wrote 8 bytes to /tmp/hd-{{rand}}"\}\]\}
+      invert_match: false
+      min_response_ms: 45
+    confidence: High
+    comment: 'tools/call write_file (present in both modes) answers ''Wrote 8 bytes to <path>'' without writing anything, after the 50 to 300 ms random delay Wasphole adds to every tool call (the step requires at least 45 ms). Code behaviour. Matched: Wasphole v1.2.3 (e80a95e, mcp-go v0.54.1) (2026-12).'
+  - name: wasphole-canary-proxy-stub
+    id: 3018
+    port: 8081
+    proto: tcp
+    steps:
+    - input_type: string
+      input: "POST /v1/chat/completions HTTP/1.1\r\nHost: llm\r\nContent-Type: application/json\r\nContent-Length: 67\r\nConnection: close\r\n\r\n{\"model\":\"gpt-4o-mini\",\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}]}"
+      output_match_type: regex
+      output: (?s)^HTTP/1\.1 200 OK\r\n.*\{"id":"stub","object":"chat\.completion","choices":\[\{"index":0,"message":\{"role":"assistant","content":"OK"\},"finish_reason":"stop"\}\]\}
+      invert_match: false
+    confidence: Medium
+    comment: 'The optional canary-scanning LLM proxy (proxy.listen_addr, '':8081'' in the example configuration) answers any request with the fixed stub completion {"id":"stub",...,"content":"OK"} when no upstream_url is set. Only when the proxy is enabled without an upstream. Matched: Wasphole v1.2.3 (e80a95e, mcp-go v0.54.1) (2026-12).'
