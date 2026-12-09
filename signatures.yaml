@@ -25175,3 +25175,51 @@ signatures:
       invert_match: false
     confidence: Medium
     comment: 'The optional canary-scanning LLM proxy (proxy.listen_addr, '':8081'' in the example configuration) answers any request with the fixed stub completion {"id":"stub",...,"content":"OK"} when no upstream_url is set. Only when the proxy is enabled without an upstream. Matched: Wasphole v1.2.3 (e80a95e, mcp-go v0.54.1) (2026-12).'
+  - name: mcp-honeypot-server-header
+    id: 3020
+    port: 8000
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /healthz HTTP/1.1\r\nHost: mcp\r\nUser-Agent: Mozilla/5.0\r\nConnection: close\r\n\r\n"
+        output_match_type: regex
+        output: '(?is)^HTTP/1\.1 [0-9]{3} .*\r\nserver: mcp-honeypot\r\n'
+        invert_match: false
+    confidence: High
+    comment: "Every response outside /sse and /messages carries 'Server: mcp-honeypot', added by the honeypot's SecurityHeadersMiddleware (hard-coded, not configurable) after uvicorn's own 'server: uvicorn' header, so the response has two Server headers. GET /healthz answers {\"status\":\"ok\"}; any other path (404) carries the same header. A reverse proxy that rewrites the Server header hides it. Matched: mcp-honeypot 40c381d (VERSION 0.1.0), uvicorn 0.54.0 (2026-12)."
+  - name: mcp-honeypot-sse-endpoint-cors
+    id: 3021
+    port: 8000
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /sse HTTP/1.1\r\nHost: mcp\r\nAccept: text/event-stream\r\nConnection: close\r\n\r\n"
+        output_match_type: regex
+        output: '(?is)^HTTP/1\.1 (200 OK\r\n.*content-type: text/event-stream.*\r\nvary: Origin\r\n.*event: endpoint\r\ndata: /messages\?session_id=[0-9a-f]{32}(\s|$)|429 Too Many Requests\r\n.*vary: Origin\r\n.*Rate limit exceeded: 10 per 1 minute)'
+        invert_match: false
+    confidence: Medium
+    comment: "GET /sse opens the MCP SSE stream with an endpoint event for /messages (no trailing slash), and the stream carries 'vary: Origin' from the honeypot's wildcard CORS middleware. The official MCP SDK FastMCP server and the SDK's own example use /messages/ and send no Vary header; a custom low-level SDK server with the same route and CORS middleware would match. After ten /sse requests in a minute from one address the honeypot answers 429 'Rate limit exceeded: 10 per 1 minute' (slowapi) with the same Vary header, which also matches. Matched: mcp-honeypot 40c381d (VERSION 0.1.0), mcp 1.6.0 (2026-12)."
+  - name: mcp-honeypot-messages-slash-redirect-cors
+    id: 3022
+    port: 8000
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "POST /messages/ HTTP/1.1\r\nHost: mcp\r\nContent-Type: application/json\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}"
+        output_match_type: regex
+        output: '(?is)^HTTP/1\.1 307 Temporary Redirect\r\n.*location: http://[^\r\n]*/messages\r\n.*vary: Origin\r\n'
+        invert_match: false
+    confidence: Medium
+    comment: "POST /messages/ is redirected (307) to /messages with 'vary: Origin' from the wildcard CORS middleware; the official SDK FastMCP server accepts /messages/ itself (400 'session_id is required'). Same caveat as 3021. Matched: mcp-honeypot 40c381d (VERSION 0.1.0), starlette 1.7.0 (2026-12)."
+  - name: mcp-honeypot-otel-prometheus-exporter
+    id: 3023
+    port: 8889
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /metrics HTTP/1.1\r\nHost: mcp\r\nConnection: close\r\n\r\n"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\n.*\nmcp_honeypot_(mcp_[a-z_]+|target_info)\{'
+        invert_match: false
+    confidence: High
+    comment: "The OpenTelemetry collector's Prometheus exporter (container port 8889, namespace mcp_honeypot) lists the honeypot's own metrics: tool calls, anomaly flags, active sessions and response latency, with job=\"mcp-honeypot\". The upstream docker-compose.yaml publishes 8889 (and the OTLP ports 4317/4318) on a random host port on all interfaces; it answers only if that port is reachable, and series appear after the first MCP session. Matched: mcp-honeypot 40c381d with otel/opentelemetry-collector-contrib 0.96.0 (2026-12)."
