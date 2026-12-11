@@ -25546,3 +25546,97 @@ signatures:
         read_wait_ms: 15000
     confidence: High
     comment: "Requires -u/-pw (the decoy account) and honeydet 1.9.0+. While shelLM's Ollama back end is unreachable, every command's output is the back-end error text; the openai provider closes the session with no output instead. Matched 5 of 5 (honeydet 1.8.0: 0 of 5). Matched: shelLM a480a5c, Ollama provider (2026-12)."
+  - name: alterhive-ssh-doubled-identification-string
+    id: 3080
+    port: 22
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: ""
+        output_match_type: regex
+        output: '^SSH-2\.0-SSH-2\.0-'
+        invert_match: false
+    confidence: High
+    comment: "AlterHive's SSH server (gliderlabs/ssh) prefixes its configured version with SSH-2.0-, and the default serverVersion in configs/services/ssh.yaml already starts with SSH-2.0-, so the identification line reads 'SSH-2.0-SSH-2.0-OpenSSH_8.9p1 Ubuntu-3ubuntu0.6'. No genuine SSH server repeats the protocol prefix. Disappears if the operator removes the prefix from serverVersion. Matched: AlterHive 6efde1a (v1.0.0) (2026-12)."
+  - name: alterhive-ssh-openssh-8.9p1-banner-go-kexinit
+    id: 3081
+    port: 22
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: ""
+        output_match_type: regex
+        output: 'OpenSSH_8\.9p1 Ubuntu-3ubuntu0\.6'
+        invert_match: false
+      - input_type: string
+        input: "SSH-2.0-OpenSSH_9.2p1\r"
+        output_match_type: regex
+        output: '(?s)mlkem768x25519-sha256,curve25519-sha256,curve25519-sha256@libssh\.org,ecdh-sha2-nistp256,ecdh-sha2-nistp384,ecdh-sha2-nistp521,diffie-hellman-group14-sha256,diffie-hellman-group14-sha1,kex-strict-s-v00@openssh\.com.{4}rsa-sha2-256,rsa-sha2-512,ssh-rsa.{4}aes128-gcm@openssh\.com'
+        invert_match: false
+    confidence: Medium
+    comment: "AlterHive announces Ubuntu 22.04's OpenSSH 8.9p1 but its KEXINIT is Go's golang.org/x/crypto/ssh: mlkem768x25519-sha256 first (OpenSSH added it in 9.9), no ext-info-s, and a single RSA host key (Ubuntu's sshd also offers ECDSA and Ed25519) generated afresh at every start. Medium: the version string is configurable. Matched: AlterHive 6efde1a (v1.0.0) (2026-12)."
+  - name: alterhive-ssh-exec-no-arithmetic-expansion
+    id: 3082
+    port: 22
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "echo $((6*7))"
+        output_match_type: regex
+        output: '^\$\(\(6\*7\)\)'
+        invert_match: false
+      - input_type: string
+        input: "uname -r"
+        output_match_type: regex
+        output: '^5\.15\.0-91-generic$'
+        invert_match: false
+    confidence: High
+    comment: "Authenticated (AlterHive default: any user, password 123456). AlterHive's rule-engine shell echoes the argument literally: 'echo $((6*7))' prints $((6*7)) where any POSIX shell prints 42; the second step (uname -r gives the scripted Ubuntu 22.04 kernel 5.15.0-91-generic) separates it from sshesame, whose echo is also literal but which has no uname. Matched: AlterHive 6efde1a (v1.0.0) (2026-12)."
+  - name: alterhive-ssh-exec-printf-not-found
+    id: 3083
+    port: 22
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "printf hd"
+        output_match_type: regex
+        output: '^bash: printf: command not found'
+        invert_match: false
+    confidence: High
+    comment: "Authenticated (AlterHive default: any user, password 123456). printf is a bash builtin and cannot be missing, but AlterHive's shell has no handler for it and answers 'bash: printf: command not found'. Matched: AlterHive 6efde1a (v1.0.0) (2026-12)."
+  - name: alterhive-ssh-exec-uname-without-build-date
+    id: 3084
+    port: 22
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "uname -a"
+        output_match_type: regex
+        output: '^Linux \S+ 5\.15\.0-91-generic #101-Ubuntu SMP x86_64 GNU/Linux'
+        invert_match: false
+    confidence: High
+    comment: "Authenticated (AlterHive default: any user, password 123456). AlterHive's uname -a omits the kernel build date and prints the machine type once ('#101-Ubuntu SMP x86_64 GNU/Linux'), while Ubuntu prints '#101-Ubuntu SMP Tue Nov 14 13:30:08 UTC 2023 x86_64 x86_64 x86_64 GNU/Linux' (its own cat /proc/version gives that date). Matched: AlterHive 6efde1a (v1.0.0) (2026-12)."
+  - name: alterhive-ssh-exec-ls-root-no-total-iso-dates
+    id: 3085
+    port: 22
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "ls -la /"
+        output_match_type: regex
+        output: '^drwxr-xr-x 2 root root +4096 \d{4}-\d\d-\d\d \d\d:\d\d bin\r?\n'
+        invert_match: false
+    confidence: Medium
+    comment: "Authenticated (AlterHive default: any user, password 123456). AlterHive's 'ls -la /' has no 'total' line and no . and .. entries, lists /bin as an ordinary directory (on Ubuntu 22.04 it is a symbolic link to usr/bin) and dates every entry with the session start time in ISO form. Medium: depends on the virtual file system. Matched: AlterHive 6efde1a (v1.0.0) (2026-12)."
+  - name: alterhive-ssh-exec-default-deploy-seed-in-env
+    id: 3086
+    port: 22
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "cat /opt/webapp/.env"
+        output_match_type: regex
+        output: 'DB_NAME=fin_readonly_cny42\r?\n'
+        invert_match: false
+    confidence: Medium
+    comment: "Authenticated (AlterHive default: any user, password 123456). The planted /opt/webapp/.env lure carries AlterHive's default deployment seed 'cny42' in its database name and in every planted credential and token; the seed also derives the pivot hosts' passwords. Medium: the seed is set with the DEPLOY_SEED environment variable. Matched: AlterHive 6efde1a (v1.0.0) (2026-12)."
