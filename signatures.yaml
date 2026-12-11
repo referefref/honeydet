@@ -25518,3 +25518,31 @@ signatures:
         min_response_ms: 5000
     confidence: Low
     comment: "A request for / is answered only after two language-model requests (the personality's opening turn, then the page), tens of seconds to minutes with a local CPU model and several seconds with a hosted one; web servers answer a static page in milliseconds. Low on its own (slow applications and tarpits exist); use with 3073. Matched: VelLMes 192fa50 with qwen2.5:3b (2026-12)."
+  - name: shellm-ssh-exec-ignored-model-prompt
+    id: 3060
+    port: 22
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "echo hd-{{rand}}"
+        output_match_type: regex
+        output: '[$#]\s*$'
+        invert_match: false
+        close_stdin: true
+        read_wait_ms: 120000
+    confidence: High
+    comment: "Requires -u/-pw (the decoy account) and honeydet 1.9.0+. The exec request is not run: shelLM starts its model-driven session and the output ends with a model-written shell prompt instead of the echoed token, which genuine OpenSSH returns at once. Waits up to 120 s for the model (about 80 s with a CPU-only qwen2.5:3b and a fresh history; seconds with a hosted model; shelLM replays its whole shared history to the model, so a long history slows it further). Clean against genuine OpenSSH 9.2p1 and Cowrie with a valid login. Matched: shelLM a480a5c with qwen2.5:3b (2026-12)."
+  - name: shellm-ssh-backend-error-shown-to-user
+    id: 3061
+    port: 22
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "id"
+        output_match_type: regex
+        output: '^\[Ollama (connection error|HTTP [0-9]+)'
+        invert_match: false
+        close_stdin: true
+        read_wait_ms: 15000
+    confidence: High
+    comment: "Requires -u/-pw (the decoy account) and honeydet 1.9.0+. While shelLM's Ollama back end is unreachable, every command's output is the back-end error text; the openai provider closes the session with no output instead. Matched 5 of 5 (honeydet 1.8.0: 0 of 5). Matched: shelLM a480a5c, Ollama provider (2026-12)."

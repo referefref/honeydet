@@ -2,11 +2,12 @@ package main
 
 import (
 	"fmt"
-	"io"
 	"golang.org/x/crypto/ssh"
+	"io"
 	"net"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -76,7 +77,14 @@ func authenticateSSH(host string, port int, username, password string, timeout i
 	return client, err
 }
 
-func executeSSHCommand(client *ssh.Client, command string) (string, error) {
+// executeSSHCommand runs step.Input as an exec request and returns its output.
+// By default it waits up to 10 s for the channel to close and returns nothing if it
+// does not. A step that sets close_stdin or read_wait_ms opts in to streaming mode:
+// stdin is closed after the command when close_stdin is set, output is collected as it
+// arrives, and whatever arrived by the deadline is returned (with a timeout error), for
+// shells such as LLM-driven ones that answer but keep the session open.
+func executeSSHCommand(client *ssh.Client, step Step) (string, error) {
+	command := step.Input
 	if *verbose {
 		fmt.Printf("[Verbose] Opening SSH session channel to execute command\n")
 	}
@@ -102,36 +110,73 @@ func executeSSHCommand(client *ssh.Client, command string) (string, error) {
 	if _, err := channel.SendRequest("exec", false, payload); err != nil {
 		return "", err
 	}
-
-	type readResult struct {
-		data []byte
-		err  error
+	if step.CloseStdin {
+		channel.CloseWrite()
 	}
-	stdoutCh := make(chan readResult, 1)
-	stderrCh := make(chan readResult, 1)
-	go func() { d, e := io.ReadAll(channel); stdoutCh <- readResult{d, e} }()
-	go func() { d, e := io.ReadAll(channel.Stderr()); stderrCh <- readResult{d, e} }()
 
-	var output strings.Builder
-	deadline := time.After(10 * time.Second)
+	wait := 10 * time.Second
+	if step.ReadWaitMs > 0 {
+		wait = time.Duration(step.ReadWaitMs) * time.Millisecond
+	}
+	streaming := step.CloseStdin || step.ReadWaitMs > 0
+
+	// One buffer per stream. finished marks a stream whose reader reached EOF.
+	var mu sync.Mutex
+	var bufs [2]strings.Builder
+	var finished [2]bool
+	done := make(chan struct{}, 2)
+	read := func(idx int, r io.Reader) {
+		buf := make([]byte, 4096)
+		for {
+			n, e := r.Read(buf)
+			mu.Lock()
+			if n > 0 {
+				bufs[idx].Write(buf[:n])
+			}
+			if e != nil {
+				finished[idx] = true
+			}
+			mu.Unlock()
+			if e != nil {
+				done <- struct{}{}
+				return
+			}
+		}
+	}
+	go read(0, channel)
+	go read(1, channel.Stderr())
+
+	// collect returns finished streams only, or everything received in streaming mode
+	collect := func() string {
+		mu.Lock()
+		defer mu.Unlock()
+		var out strings.Builder
+		for k := range bufs {
+			if streaming || finished[k] {
+				out.WriteString(bufs[k].String())
+			}
+		}
+		return out.String()
+	}
+
+	deadline := time.After(wait)
 	for i := 0; i < 2; i++ {
 		select {
-		case r := <-stdoutCh:
-			output.Write(r.data)
-		case r := <-stderrCh:
-			output.Write(r.data)
+		case <-done:
 		case <-deadline:
+			partial := collect()
 			channel.Close()
 			if *verbose {
 				fmt.Printf("[Verbose] SSH command timed out\n")
 			}
-			return output.String(), fmt.Errorf("SSH command timed out")
+			return partial, fmt.Errorf("SSH command timed out")
 		}
 	}
 
+	result := collect()
 	if *verbose {
-		fmt.Printf("[Verbose] Command executed. Output: %s\n", output.String())
+		fmt.Printf("[Verbose] Command executed. Output: %s\n", result)
 	}
 
-	return output.String(), nil
+	return result, nil
 }
