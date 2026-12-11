@@ -25456,3 +25456,65 @@ signatures:
         invert_match: false
     confidence: High
     comment: "LLM Agent Honeypot installs its own src/cowrie/commands/__init__.py, a fixed module list that leaves out Cowrie's bash module (and dig, find, git, lspci), so the shell built-ins exit and logout and the bash/sh commands no longer exist: 'exit' answers '-bash: exit: command not found' and an interactive session cannot be left by typing exit. A genuine shell exits silently, and unmodified Cowrie also implements exit. Survives edits to the lure texts. Needs credentials: run honeydet with -u root -pw <random password>. Port 22 variant, for sensors where the operator forwards port 22 to Cowrie's port 2222. Matched: LLM Agent Honeypot 156004a (Cowrie 2.9.7) (2026-12)."
+  - name: vellmes-pop3-telnet-client-greeting
+    id: 3070
+    port: 110
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: ""
+        output_match_type: regex
+        output: '(?m)^Escape character is .\^\]'
+        invert_match: false
+    confidence: Medium
+    comment: "Reads the POP3 greeting without sending anything. VelLMes's POP3 personality prompt tells the model to begin with the lines a telnet client prints ('Connected to pop.domain.ext.', \"Escape character is '^]'.\") before '+OK ready', so the greeting carries client-side text that no POP3 server sends; Dovecot, Courier and other servers greet with a single '+OK' line. Model-written, so a different model or prompt may drop it. Matched: VelLMes 192fa50 with qwen2.5:3b (2026-12)."
+  - name: vellmes-pop3-greeting-input-prompt
+    id: 3071
+    port: 110
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: ""
+        output_match_type: regex
+        output: '(?s)^(?:[^\n]*\n){0,3}\+OK[^\n]*\n.*(?m:^> )'
+        invert_match: false
+    confidence: Medium
+    comment: "Reads the POP3 greeting without sending anything. The personality prompt requires every reply to end with a '> ' input prompt (and its examples show '> USER' lines), so the greeting is '+OK ...' followed by a line beginning '> '. POP3 servers send one status line and wait; no POP3 server prints a prompt. Model-written. Matched: VelLMes 192fa50 with qwen2.5:3b (2026-12)."
+  - name: vellmes-pop3-model-latency-greeting
+    id: 3072
+    port: 110
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: ""
+        output_match_type: regex
+        output: '\+OK'
+        invert_match: false
+        min_response_ms: 5000
+    confidence: Low
+    comment: "The POP3 greeting arrives only after a full language-model request (tens of seconds with a local CPU model, several seconds with a hosted one), where POP3 servers greet within milliseconds of the connection. Needs a first-byte timeout above the model's latency. Low on its own (a slow or overloaded server, tarpit or proxy can also greet late); use with 3070 and 3071. Matched: VelLMes 192fa50 with qwen2.5:3b (2026-12)."
+  - name: vellmes-http-status-line-without-headers
+    id: 3073
+    port: 80
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET / HTTP/1.1\r\nHost: x\r\nUser-Agent: Mozilla/5.0\r\nAccept: */*\r\n\r"
+        output_match_type: regex
+        output: '^HTTP/1\.[01] [1-5][0-9]{2}[^\r\n]*\r?\n\r?\n'
+        invert_match: false
+    confidence: Medium
+    comment: "VelLMes's HTTP personality is a model writing what a telnet user would see: in the lab every response was a status line followed straight away by a blank line and the HTML page, with no header lines at all (no Date, Server, Content-Type or Content-Length). HTTP/1.1 servers send at least Date and a length or chunked framing. Model-written, so a different model may add invented headers. Matched: VelLMes 192fa50 with qwen2.5:3b (2026-12)."
+  - name: vellmes-http-model-latency
+    id: 3074
+    port: 80
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET / HTTP/1.1\r\nHost: x\r\nUser-Agent: Mozilla/5.0\r\nAccept: */*\r\n\r"
+        output_match_type: regex
+        output: '^HTTP/1\.[01] [1-5][0-9]{2} '
+        invert_match: false
+        min_response_ms: 5000
+    confidence: Low
+    comment: "A request for / is answered only after two language-model requests (the personality's opening turn, then the page), tens of seconds to minutes with a local CPU model and several seconds with a hosted one; web servers answer a static page in milliseconds. Low on its own (slow applications and tarpits exist); use with 3073. Matched: VelLMes 192fa50 with qwen2.5:3b (2026-12)."
