@@ -92,6 +92,11 @@ type Step struct {
 	MaxResponseMs  int     `yaml:"max_response_ms"`
 	FasterThanStep int     `yaml:"faster_than_step"`
 	SpeedupFactor  float64 `yaml:"speedup_factor"`
+	// Optional, SSH only: close the exec channel's stdin (send EOF) after the command, for
+	// shells that wait for input until stdin closes
+	CloseStdin bool `yaml:"close_stdin"`
+	// Optional, SSH only: milliseconds to wait for exec output (default 10000)
+	ReadWaitMs int `yaml:"read_wait_ms"`
 }
 
 type Signatures struct {
@@ -161,7 +166,7 @@ func logo() {
   I+ :I+=I+  7I =I+ I7   I7~ :I?   +I,    II,II  I7~ :I?=I=
       =, I7III: =I= I7    IIIII    +I,     II7I   IIIII ~I+
 
-      Go Honeypot Detector, Dec 2026, Version 1.8.0
+      Go Honeypot Detector, Dec 2026, Version 1.9.0
 `))
 }
 

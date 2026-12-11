@@ -196,7 +196,7 @@ func detectHoneypot(host string, ports []int, proto string, signatures Signature
 						}
 						response = modbusResponse
 					} else if isSSH && sshClient != nil {
-						response, err = executeSSHCommand(sshClient, step.Input)
+						response, err = executeSSHCommand(sshClient, step)
 						if err != nil {
 							if *debug {
 								fmt.Println(color.Ize(color.Red, fmt.Sprintf("[Debug] Error executing SSH command: %s", err)))

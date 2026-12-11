@@ -16,6 +16,9 @@ Signatures support multi-step, hex, string and regex detection on TCP and UDP.
 Features a SQL backend for persistent scans which can be managed through the web interface.
 Shodan API integration for non-private IPs, automatically adds shodan host information when the flag is set (currently CLI only)
 
+### What's new in 1.9.0
+- **Authenticated SSH steps for shells that keep the session open.** Two optional step fields, for signatures run with `-username` and `-password`: `close_stdin: true` closes the exec channel's input (sends EOF) after the command, for shells that wait for input until it closes, and `read_wait_ms` sets how long to wait for the command's output (default 10000). A step that sets either one keeps whatever output arrived by the deadline instead of discarding it, so LLM-driven shells that answer but never close the channel can be matched. Steps without these fields behave exactly as before.
+
 ### What's new in 1.8.0
 - **Signatures run in parallel within a port.** `-sig-workers N` (default 8) runs a port's signatures through a pool of N workers, so a full scan (`-b`) or a large signature set on one port finishes several times faster. `-sig-workers 1` runs them one at a time, as before. No more than N connections are ever open to one host and port at once, and with `-threads` scanning several ports, each port gets its own pool.
 - **Same results as a sequential scan.** A first-step input shared by several signatures is still sent once per port, even when the workers reach it at the same moment (the others wait for its reply); inputs containing `{{rand}}` are never shared. Results are committed in signature order, so the silent and filtered port rules make the same decisions as a sequential scan, and reports list each port's detections in signature order and hosts and ports in the order given, whatever order the work finishes in.
@@ -281,6 +284,7 @@ signatures:
 - `reconnect`: optional, defaults to `false`. Set `true` to open a new TCP connection before this step (otherwise all steps share one connection).
 - `min_response_ms`, `max_response_ms`: optional. The step's response time (from sending its input to the first byte of the reply, or to the connection closing) must be at least / at most this many milliseconds.
 - `faster_than_step`, `speedup_factor`: optional. The step must answer at least `speedup_factor` times faster than the earlier step numbered `faster_than_step` (1-based; the factor defaults to 1).
+- `close_stdin`, `read_wait_ms`: optional, authenticated SSH steps only. `close_stdin: true` sends EOF on the exec channel after the command; `read_wait_ms` is how long to wait for its output (default 10000). Setting either keeps output received before the deadline even if the channel is still open.
 - `{{rand}}` in `input` or `output` is replaced by a random 16-character hex token, new for each signature run and the same in all of that run's steps.
 - All steps must match for the signature to match. Quote values containing `: ` or a leading special character, otherwise the YAML will not parse and no signatures load.
 
