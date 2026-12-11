@@ -25640,3 +25640,148 @@ signatures:
         invert_match: false
     confidence: Medium
     comment: "Authenticated (AlterHive default: any user, password 123456). The planted /opt/webapp/.env lure carries AlterHive's default deployment seed 'cny42' in its database name and in every planted credential and token; the seed also derives the pivot hosts' passwords. Medium: the seed is set with the DEPLOY_SEED environment variable. Matched: AlterHive 6efde1a (v1.0.0) (2026-12)."
+  - name: datatrap-redis-info-fixed-template
+    id: 3090
+    port: 6379
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "INFO\r"
+        output_match_type: regex
+        output: '(?s)^\$\d+\r\n# Server\r\nredis_version:6\.2\.6\r\nos:Linux\r\narch_bits:64\r\nmultiplexing_api:epoll\r\nuptime_in_seconds:\d+\r\nuptime_in_days:0\r\n# Clients\r\nconnected_clients:1\r\n'
+        invert_match: false
+    confidence: High
+    comment: "INFO returns DataTrap's fixed template of 17 fields: redis_version 6.2.6 followed directly by os:Linux, then a handful of fields per section (connected_clients 1, used_memory 1024000, total_commands_processed 1). Redis 6.2 puts redis_git_sha1, redis_git_dirty, redis_build_id, redis_mode and about 20 more Server fields between redis_version and os, and INFO lists about 150 fields. Hard-coded in redis_honeypot.py. Matched: DataTrap c692e8c (2026-12)."
+  - name: datatrap-redis-select-any-db-listed-empty
+    id: 3091
+    port: 6379
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "SELECT 77\r"
+        output_match_type: regex
+        output: '^\+OK$'
+        invert_match: false
+      - input_type: string
+        input: "INFO\r"
+        output_match_type: string
+        output: "db77:keys=0,expires=0,avg_ttl=0"
+        invert_match: false
+    confidence: High
+    comment: "SELECT 77, then INFO on the same connection. DataTrap accepts any database number and its INFO Keyspace section always lists the current database, even when it holds no keys. Genuine Redis has 16 databases by default and answers SELECT 77 with '-ERR DB index is out of range'; its Keyspace section lists only databases that hold keys. Hard-coded. Matched: DataTrap c692e8c (2026-12)."
+  - name: datatrap-postgres-cleartext-fixed-backend-key
+    id: 3092
+    port: 5432
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: "00000029000300007573657200706f73746772657300646174616261736500706f7374677265730000"
+        output_match_type: hex
+        output: "520000000800000003"
+        invert_match: false
+      - input_type: hex
+        input: "700000001b686470726f62652d77726f6e672d70617373776f726400"
+        output_match_type: hex
+        output: "0000303953000000187365727665725f76657273696f6e0031352e3000"
+        invert_match: false
+    confidence: High
+    comment: "StartupMessage for user postgres, then a PasswordMessage with a made-up password. DataTrap asks every client for a cleartext password, accepts any, and sends BackendKeyData with the fixed secret key 12345 followed at once by server_version '15.0'. Genuine PostgreSQL uses SCRAM or MD5 by default, refuses a wrong password with FATAL 28P01, sends a random 32-bit secret key and reports a full minor version ('15.10', '16.6 (Debian 16.6-1.pgdg120+1)'). Hard-coded in postgresql_honeypot.py. Matched: DataTrap c692e8c (2026-12)."
+  - name: datatrap-postgres-pg-version-canned-row
+    id: 3093
+    port: 5432
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: "00000029000300007573657200706f73746772657300646174616261736500706f7374677265730000"
+        output_match_type: hex
+        output: "520000000800000003"
+        invert_match: false
+      - input_type: hex
+        input: "700000001b686470726f62652d77726f6e672d70617373776f726400"
+        output_match_type: hex
+        output: "5a0000000549"
+        invert_match: false
+      - input_type: hex
+        input: "510000002553454c45435420276864272041532070675f76657273696f6e5f70726f62653b00"
+        output_match_type: hex
+        output: "506f737467726573716c2031352e30"
+        invert_match: false
+    confidence: High
+    comment: "After the cleartext login, the query SELECT 'hd' AS pg_version_probe; returns one row 'Postgresql 15.0' (with that spelling) instead of 'hd': any query whose text contains PG_VERSION is answered from a canned result. Genuine PostgreSQL returns the literal; its version() string reads 'PostgreSQL 15.x on x86_64-pc-linux-gnu, compiled by ...'. Hard-coded. Matched: DataTrap c692e8c (2026-12)."
+  - name: datatrap-mysql-mimic-handshake-capabilities
+    id: 3094
+    port: 3306
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: ""
+        output_match_type: hex
+        output: "004987ff000038091500000000000000000000"
+        invert_match: false
+    confidence: High
+    comment: "Reads the MySQL handshake without sending anything. DataTrap's MySQL service is built on the mysql-mimic library, whose greeting carries capability flags 0x09388749, character set 255 and status flags 0 (server version 8.0.29, mysql_native_password). Genuine MySQL 5.7 and 8.0 and MariaDB advertise lower capability words 0xffff or 0xf7ff and status 0x0002 (autocommit), and MySQL 8.0 defaults to caching_sha2_password. Also matches other servers built on mysql-mimic. Matched: DataTrap c692e8c with mysql-mimic 2.6.4 (2026-12)."
+  - name: datatrap-ssh-paramiko-openssh89-ssh-rsa
+    id: 3095
+    port: 22
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: ""
+        output_match_type: regex
+        output: '^SSH-2\.0-OpenSSH_8\.9p1$'
+        invert_match: false
+      - input_type: string
+        input: "SSH-2.0-OpenSSH_9.2p1\r"
+        output_match_type: hex
+        output: "000000217273612d736861322d3531322c7273612d736861322d3235362c7373682d727361"
+        invert_match: false
+    confidence: High
+    comment: "Reads the banner, then sends a client banner and reads the KEXINIT. DataTrap's SSH service is Paramiko with its version string set to a bare 'SSH-2.0-OpenSSH_8.9p1' (no distribution suffix) and a 4096-bit RSA key as its only host key, offering rsa-sha2-512, rsa-sha2-256 and ssh-rsa plus diffie-hellman-group1-sha1 and CBC ciphers. OpenSSH 8.8 and later no longer offer ssh-rsa or group1 by default, and Ubuntu's 8.9p1 announces itself as 'OpenSSH_8.9p1 Ubuntu-3ubuntu0.x' with ECDSA and Ed25519 host keys. Matched: DataTrap c692e8c with Paramiko 3.5.1 (2026-12)."
+  - name: datatrap-http-404-not-found-session-cookie
+    id: 3096
+    port: 8081
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /{{rand}}.png HTTP/1.0\r\nAccept: image/png\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.[01] 404 NOT FOUND\r\n.*Content-Length: 9\r\n.*Set-Cookie: session=\.?e[yJ][^\r\n]*; HttpOnly; Path=/\r\n.*\r\n\r\nNot Found$'
+        invert_match: false
+    confidence: High
+    comment: "Requests an image. A DataTrap HTTP persona answers every request that is not a page or XHR/fetch call with Werkzeug's '404 NOT FOUND' status line, the nine-byte body 'Not Found' and a new signed Flask session cookie (it opens a honeypot session before routing). Flask's own 404 is an HTML page, other servers do not set a session cookie on a 404, and genuine phpMyAdmin or Boa run under Apache, nginx or Boa. Matched: DataTrap c692e8c (2026-12)."
+  - name: datatrap-http-dispatcher-hp-session-cookie
+    id: 3097
+    port: 80
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET / HTTP/1.0\r\nAccept: text/html\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.[01] \d{3} .*\r\nSet-Cookie: hp_session=[0-9a-f]{32}; HttpOnly; Path=/\r\n'
+        invert_match: false
+    confidence: High
+    comment: "Requests the home page. DataTrap's HTTP dispatcher (the single front port that routes visitors to its HTTP personas) sets a cookie named hp_session holding a 32-digit hex session id, followed by a signed Flask session cookie; the name is fixed in http_honeypot.py. Matched: DataTrap c692e8c (2026-12)."
+  - name: datatrap-telnet-dlink-example-placeholder-login
+    id: 3098
+    port: 23
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: "fffc180d0a"
+        output_match_type: string
+        output: "D-Link Corporation\r\n\r\nLogin: \r\nPassword: \r\nBusyBox v1.xx (date) Built-in shell (ash)"
+        invert_match: false
+    confidence: Medium
+    comment: "Refuses the terminal-type option and sends one empty line. The Telnet service (telnetlib3) prints the D-Link example's banner and 'Login: ', takes the empty line as both user name and password, and logs in at once with the example's post-login text, which still holds the template placeholders 'BusyBox v1.xx (date)', followed by a '# ' prompt. D-Link firmware and Linux telnetd ask again after an empty login, and BusyBox prints a real version and build date. Medium: the banner and texts come from the example config.json. Matched: DataTrap c692e8c (2026-12)."
+  - name: datatrap-http-phpmyadmin-on-werkzeug
+    id: 3099
+    port: 8081
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET / HTTP/1.0\r\nAccept: text/html\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.[01] 200 OK\r\nServer: Werkzeug/[^\r\n]*\r\n.*<title>phpMyAdmin</title>'
+        invert_match: false
+    confidence: Medium
+    comment: "Requests the home page as a browser would. The phpMyAdmin example persona returns a phpMyAdmin login page from its dataset, served by Werkzeug (Python) with no phpMyAdmin cookie, CSP or token. phpMyAdmin is a PHP application served by Apache or nginx with PHP-FPM. Medium: the page comes from the example dataset and Werkzeug's Server header can be replaced by a proxy. Matched: DataTrap c692e8c (2026-12)."
