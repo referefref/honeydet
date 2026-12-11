@@ -25785,3 +25785,148 @@ signatures:
         invert_match: false
     confidence: Medium
     comment: "Requests the home page as a browser would. The phpMyAdmin example persona returns a phpMyAdmin login page from its dataset, served by Werkzeug (Python) with no phpMyAdmin cookie, CSP or token. phpMyAdmin is a PHP application served by Apache or nginx with PHP-FPM. Medium: the page comes from the example dataset and Werkzeug's Server header can be replaced by a proxy. Matched: DataTrap c692e8c (2026-12)."
+  - name: honeyai-http-cached-json-root
+    id: 3100
+    port: 80
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET / HTTP/1.0\r\nHost: localhost\r\nUser-Agent: Mozilla/5.0\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\n.*\r\n\r\n\{"Headers": \{"Content-Type": '
+        invert_match: false
+    confidence: High
+    comment: "HoneyAI HTTP: the home page comes from the shipped response cache (data/http-cache.json) and is the raw JSON object of a model answer ({\"Headers\": {...}, \"Body\": ...}) sent as the page body, instead of a web page. Matched: HoneyAI (honey-ai) c0d506b (2026-12)."
+  - name: honeyai-ssh-ssh2-kexinit
+    id: 3101
+    port: 22
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "SSH-2.0-OpenSSH_9.2p1\r"
+        output_match_type: regex
+        output: '(?s)^SSH-2\.0-OpenSSH_.*curve25519-sha256,curve25519-sha256@libssh\.org,ecdh-sha2-nistp256.*rsa-sha2-256,ssh-rsa,ecdsa-sha2-nistp256'
+        invert_match: false
+    confidence: High
+    comment: "HoneyAI SSH: an OpenSSH identification string with the key exchange list of the Node.js ssh2 library (no sntrup761x25519 hybrid, which OpenSSH 9.x offers first) and the RSA host key names grouped together with ssh-rsa before ecdsa-sha2-nistp256, an order OpenSSH never uses. Matched: HoneyAI (honey-ai) c0d506b (2026-12)."
+  - name: honeyai-ftp-size-before-login
+    id: 3102
+    port: 21
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: ""
+        output_match_type: string
+        output: "220 "
+        invert_match: false
+      - input_type: string
+        input: "SIZE {{rand}}.bin\r"
+        output_match_type: string
+        output: "213 45321"
+        invert_match: false
+    confidence: High
+    comment: "HoneyAI FTP: before any login, SIZE of a random file name returns the fixed size 213 45321 (vsftpd answers 530 Please login with USER and PASS). Matched: HoneyAI (honey-ai) c0d506b (2026-12)."
+  - name: honeyai-telnet-banner
+    id: 3103
+    port: 23
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: ""
+        output_match_type: hex
+        output: "fffd03fffb010d0a44656269616e20474e552f4c696e75782031320d0a0d0a6c6f67696e3a"
+        invert_match: false
+    confidence: High
+    comment: "HoneyAI Telnet: fixed greeting IAC DO SUPPRESS-GO-AHEAD, IAC WILL ECHO followed at once by Debian GNU/Linux 12 and a bare login: prompt without a host name (telnetd negotiates terminal options first and prints <host> login:). Matched: HoneyAI (honey-ai) c0d506b (2026-12)."
+  - name: honeyai-smtp-postfix-help
+    id: 3104
+    port: 25
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: ""
+        output_match_type: string
+        output: "ESMTP Postfix"
+        invert_match: false
+      - input_type: string
+        input: "EHLO honeydet.example.org\r"
+        output_match_type: string
+        output: "250 HELP"
+        invert_match: false
+    confidence: High
+    comment: "HoneyAI SMTP: a Postfix banner whose EHLO reply ends with 250 HELP and lacks VRFY, ETRN, ENHANCEDSTATUSCODES, DSN and CHUNKING; Postfix never advertises HELP. Matched: HoneyAI (honey-ai) c0d506b (2026-12)."
+  - name: honeyai-mysql-greeting
+    id: 3105
+    port: 3306
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: ""
+        output_match_type: hex
+        output: "0a382e302e33360001000000"
+        invert_match: false
+    confidence: High
+    comment: "HoneyAI MySQL: fixed greeting for 8.0.36 with connection id 1 on every connection (mysqld increments the id), capability flags 0x828f and mysql_native_password. Matched: HoneyAI (honey-ai) c0d506b (2026-12)."
+  - name: honeyai-redis-fixed-time
+    id: 3106
+    port: 6379
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "TIME\r"
+        output_match_type: string
+        output: "$10\r\n1718534400\r\n$6\r\n123456"
+        invert_match: false
+    confidence: High
+    comment: "HoneyAI Redis: TIME always returns the fixed instant 1718534400.123456 (16 June 2024) instead of the server clock. Matched: HoneyAI (honey-ai) c0d506b (2026-12)."
+  - name: honeyai-mssql-prelogin
+    id: 3107
+    port: 1433
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: "1201002f0000010000001a00060100200001020021000103002200040400260001ff0900000000000000000000000000"
+        output_match_type: hex
+        output: "0401002500000100000015000601001b000102001c000103001d0000ff0b000c38"
+        invert_match: false
+    confidence: High
+    comment: "HoneyAI MSSQL (disabled by default): fixed PRELOGIN reply announcing SQL Server 11.0.3128 (2012) whose TDS header claims 37 bytes but carries 33 (the version field is cut short). Matched: HoneyAI (honey-ai) c0d506b (2026-12)."
+  - name: honeyai-vnc-any-password
+    id: 3108
+    port: 5900
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: ""
+        output_match_type: string
+        output: "RFB 003.008"
+        invert_match: false
+      - input_type: hex
+        input: "524642203030332e3030380a"
+        output_match_type: hex
+        output: "0102"
+        invert_match: false
+      - input_type: hex
+        input: "02"
+        output_match_type: regex
+        output: "(?s).+"
+        invert_match: false
+      - input_type: hex
+        input: "41414141414141414141414141414141"
+        output_match_type: hex
+        output: "00000000"
+        invert_match: false
+    confidence: High
+    comment: "HoneyAI VNC: VNC authentication accepts an arbitrary 16-byte challenge response (SecurityResult OK); a genuine server answers 1 with Authentication failure. Matched: HoneyAI (honey-ai) c0d506b (2026-12)."
+  - name: honeyai-mcp-dev-server-page
+    id: 3109
+    port: 8000
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET / HTTP/1.0\r\nHost: localhost\r\n\r"
+        output_match_type: string
+        output: "<h1>Model Context Protocol (MCP) Dev Server</h1>"
+        invert_match: false
+    confidence: High
+    comment: "HoneyAI MCP decoy: the landing page on port 8000 (Model Context Protocol (MCP) Dev Server, internal-admin-tools); MCP SDK servers do not serve an HTML page at /. Matched: HoneyAI (honey-ai) c0d506b (2026-12)."
