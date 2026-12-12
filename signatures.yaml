@@ -25783,3 +25783,99 @@ signatures:
         invert_match: false
     confidence: High
     comment: "Telnet form (no credentials needed: HoneyGPT accepts root with any password, here 'admin'). After Cowrie's Debian 7 login text and the prompt root@svr04, 'uname -a' is answered from HoneyGPT's bundled cache with the fixed Ubuntu 5.4.0-159 line for host 'user', dated Wed Oct 13 2023 (a Friday), and a prompt that has changed to root@ubuntu. Matched: HoneyGPT 55b3e73 (2026-06-11), no model and qwen2.5:3b on Ollama (2026-12)."
+  - name: sundew-catch-all-no-route-matches
+    id: 3130
+    port: 8080
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /hd-{{rand}} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 404 Not Found\r\n.*No route matches GET /hd-{{rand}}'
+        invert_match: false
+    confidence: High
+    comment: "Any path Sundew has no trap for is answered by its catch-all route with a 404 whose text is 'No route matches GET <path>', in each of the four persona error styles (HTML, XML, simple JSON, RFC 7807 problem JSON). Genuine web servers and frameworks word their 404s differently (Rails uses 'No route matches [GET] \"/path\"' with brackets and quotes). Matched: Sundew 0.3.1 (2026-12)."
+  - name: sundew-mcp-ping-method-not-found
+    id: 3131
+    port: 8080
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "POST /mcp HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nAccept: application/json, text/event-stream\r\nContent-Length: 40\r\nConnection: close\r\n\r\n{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"ping\"}"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\n.*\r\n\r\n\{"jsonrpc":"2\.0","id":2,"error":\{"code":-32601,"message":"Method not found: ping"\}\}$'
+        invert_match: false
+    confidence: High
+    comment: "The /mcp trap implements only initialize, tools/list and tools/call: an MCP ping, which every MCP server must answer with an empty result, returns HTTP 200 with JSON-RPC error -32601 'Method not found: ping', and no session is required. Genuine MCP SDK servers answer a ping with {} (stateless) or refuse a request without a session id (HTTP 400). Matched: Sundew 0.3.1 (2026-12)."
+  - name: sundew-mcp-initialize-fixed-2024-11-05
+    id: 3132
+    port: 8080
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "POST /mcp HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nAccept: application/json, text/event-stream\r\nContent-Length: 147\r\nConnection: close\r\n\r\n{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{},\"clientInfo\":{\"name\":\"hd\",\"version\":\"1\"}}}"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\n.*\r\n\r\n\{"jsonrpc":"2\.0","id":1,"result":\{"protocolVersion":"2024-11-05","capabilities":\{"tools":\{"listChanged":false\}\},"serverInfo":\{"name":"[a-z-]+","version":"1\.2\.0"\}\}\}$'
+        invert_match: false
+    confidence: Medium
+    comment: "initialize is answered with plain JSON (no SSE, no Mcp-Session-Id header), always protocol version 2024-11-05 whatever the client asks for, tools as the only capability and serverInfo version 1.2.0 under one of eight persona server names. Current MCP SDKs negotiate the client's newer version and issue a session id; an older server that only speaks 2024-11-05 could answer the same way, so Medium. Matched: Sundew 0.3.1 (2026-12)."
+  - name: sundew-health-lowercase-persona-server
+    id: 3133
+    port: 8080
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /health HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\n.*\r\nserver: (?:nginx/|Apache/|cloudflare|AmazonS3|gws|Microsoft-IIS/|openresty/)[^\r\n]*\r\n(?:.*\r\n)?x-response-time: \d+ms\r\n.*\{"status":"ok"\}$'
+        invert_match: false
+    confidence: High
+    comment: "/health returns {\"status\":\"ok\"} with a Server header that names nginx, Apache, Cloudflare, Amazon S3, Google (gws), IIS or OpenResty but is written in lower case, as uvicorn writes every header, followed by an x-response-time header. Those servers send 'Server:' with a capital S over HTTP/1.1, and a proxy in front of an application replaces the header with its own capitalised one. Matched: Sundew 0.3.1 (2026-12)."
+  - name: sundew-mcp-discovery-example-domain
+    id: 3134
+    port: 8080
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /.well-known/mcp.json HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\n.*\r\n\r\n\{"mcp_version":"2024-11-05","server":\{"name":"[a-z-]+","version":"1\.2\.0",.*"jsonrpc":"https://api\.[a-z0-9]+\.example\.com/mcp"'
+        invert_match: false
+    confidence: High
+    comment: "The MCP discovery file names an endpoint under api.<company>.example.com, a domain reserved for documentation (RFC 2606), with server version 1.2.0; robots.txt, sitemap.xml, openapi.json and ai-plugin.json use the same example.com host. A real service publishes its own domain. Matched: Sundew 0.3.1 (2026-12)."
+  - name: sundew-ai-plugin-placeholder-token
+    id: 3135
+    port: 8080
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /.well-known/ai-plugin.json HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\n.*\r\n\r\n\{"schema_version":"v1",.*"verification_tokens":\{"openai":"placeholder"\}.*"url":"https://api\.[a-z0-9]+\.example\.com/openapi\.json"'
+        invert_match: false
+    confidence: High
+    comment: "The ai-plugin.json manifest carries the literal verification token 'placeholder' and points its OpenAPI URL at api.<company>.example.com. Matched: Sundew 0.3.1 (2026-12)."
+  - name: sundew-mcp-parse-error-http-200
+    id: 3136
+    port: 8080
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "POST /mcp HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nAccept: application/json, text/event-stream\r\nContent-Length: 8\r\nConnection: close\r\n\r\nnot json"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\n.*\r\n\r\n\{"jsonrpc":"2\.0","id":null,"error":\{"code":-32700,"message":"Parse error"\}\}$'
+        invert_match: false
+    confidence: Medium
+    comment: "A body that is not JSON gets HTTP 200 with a bare -32700 'Parse error'. The official MCP SDK answers 400 Bad Request with the parser's detail ('Parse error: expected ...'), mcp-go 400 'request body is not valid json'. A hand-written JSON-RPC endpoint could answer like Sundew, so Medium. Matched: Sundew 0.3.1 (2026-12)."
+  - name: sundew-catch-all-405-six-methods
+    id: 3137
+    port: 8080
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "TRACE / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 405 Method Not Allowed\r\n.*\r\nallow: (?:(?:GET|POST|PUT|DELETE|PATCH|OPTIONS), ){5}(?:GET|POST|PUT|DELETE|PATCH|OPTIONS)\r\n(?:.*\r\n)?server: (?:nginx/|Apache/|cloudflare|AmazonS3|gws|Microsoft-IIS/|openresty/)[^\r\n]*\r\n.*\{"detail":"Method Not Allowed"\}$'
+        invert_match: false
+    confidence: Medium
+    comment: "TRACE (or HEAD) on any path hits Starlette's 405 with an Allow list of exactly six methods (GET, POST, PUT, DELETE, PATCH, OPTIONS in random order, never HEAD), FastAPI's {\"detail\":\"Method Not Allowed\"} and a lower-case persona Server header. nginx, Apache and IIS answer TRACE with their own 405 or 501 pages. A FastAPI application with a similar catch-all route that sets a fake Server header would match, so Medium. Matched: Sundew 0.3.1 (2026-12)."
