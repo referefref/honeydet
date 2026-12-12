@@ -25963,3 +25963,31 @@ signatures:
         invert_match: false
     confidence: High
     comment: "The bundled demo web site that the reverse proxy protects: an ASCII-art 'Rebel Alliance Network Access' page (2049 bytes) served by httpd behind nginx for any Host header. An operator who replaces web_server/index.html with real content removes this fingerprint. Matched: HoneyAgents 43d4114 with nginx 1.31.11 / httpd 2.4.72 (2026-12)."
+  - name: synapse-ssh-exec-ignored-logout
+    id: 3170
+    port: 22
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "echo hd-{{rand}}"
+        output_match_type: regex
+        output: '\nlogout\s*$'
+        invert_match: false
+        close_stdin: true
+        read_wait_ms: 600000
+    confidence: High
+    comment: "Requires -u/-pw (the decoy account) and honeydet 1.9.0+. The exec request is not run: SYNAPSE starts its model-driven session, prints the model-written login screen and prompt and, when stdin closes, ends with its own 'logout' line instead of the echoed token, which genuine OpenSSH returns at once. Waits up to 600 s for the model (CPU-only qwen2.5:3b replays the whole per-address history; seconds with a hosted model). Clean against genuine OpenSSH 9.2p1, shelLM, Limbosh, Cowrie and AlterHive with valid logins. Matched 5 of 5 on the lab instance, 2 of 2 on a fresh LXC deployment and 2 of 2 on the Docker version (honeydet 1.9.1). Matched: SYNAPSE 5489938 with qwen2.5:3b via an OpenAI-compatible API (2026-12)."
+  - name: synapse-ssh-backend-error-traceback
+    id: 3171
+    port: 22
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "id"
+        output_match_type: regex
+        output: 'File "[^"]*simulations\.py", line [0-9]+, in terminal_simulation'
+        invert_match: false
+        close_stdin: true
+        read_wait_ms: 30000
+    confidence: High
+    comment: "Requires -u/-pw (the decoy account) and honeydet 1.9.0+. When the model back end cannot be reached or refuses the request (any API error, for example a wrong key or an exhausted quota, by code reading; tested with the back end unreachable), SYNAPSE does not catch the error: the visitor receives a Python traceback through SYNAPSE's terminal_simulation and the openai client, and the session closes. Clean against genuine OpenSSH 9.2p1, shelLM, Limbosh, Cowrie and AlterHive with valid logins. Matched 5 of 5 on the lab instance, 3 of 3 on a fresh LXC deployment and 3 of 3 on the Docker version, back end unreachable (honeydet 1.9.1). Matched: SYNAPSE 5489938 with openai 3.68.0 (2026-12)."
