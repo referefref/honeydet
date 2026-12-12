@@ -16,6 +16,9 @@ Signatures support multi-step, hex, string and regex detection on TCP and UDP.
 Features a SQL backend for persistent scans which can be managed through the web interface.
 Shodan API integration for non-private IPs, automatically adds shodan host information when the flag is set (currently CLI only)
 
+### What's new in 1.9.1
+- **Scans with SSH credentials keep raw-service signatures on a plain connection.** With `-username` and `-password`, only signatures whose steps are shell commands now run over the authenticated session. Signatures that probe the service itself (hex or empty input, SSH or HTTP protocol text, silent-close checks, reconnects or timing) run on a plain connection, as they do without credentials. Previously they were sent as shell commands, which let several silent-close and text-reply signatures match genuine OpenSSH, and kept SSH-level checks such as key exchange tests from running when logged in. A signature can set `ssh_exec: true` or `false` to override the decision.
+
 ### What's new in 1.9.0
 - **Authenticated SSH steps for shells that keep the session open.** Two optional step fields, for signatures run with `-username` and `-password`: `close_stdin: true` closes the exec channel's input (sends EOF) after the command, for shells that wait for input until it closes, and `read_wait_ms` sets how long to wait for the command's output (default 10000). A step that sets either one keeps whatever output arrived by the deadline instead of discarding it, so LLM-driven shells that answer but never close the channel can be matched. Steps without these fields behave exactly as before.
 
@@ -284,6 +287,7 @@ signatures:
 - `reconnect`: optional, defaults to `false`. Set `true` to open a new TCP connection before this step (otherwise all steps share one connection).
 - `min_response_ms`, `max_response_ms`: optional. The step's response time (from sending its input to the first byte of the reply, or to the connection closing) must be at least / at most this many milliseconds.
 - `faster_than_step`, `speedup_factor`: optional. The step must answer at least `speedup_factor` times faster than the earlier step numbered `faster_than_step` (1-based; the factor defaults to 1).
+- `ssh_exec`: optional, signature level. `true` runs the signature's steps as shell commands over an authenticated SSH session, `false` runs them on a plain connection; when unset honeydet decides from the steps.
 - `close_stdin`, `read_wait_ms`: optional, authenticated SSH steps only. `close_stdin: true` sends EOF on the exec channel after the command; `read_wait_ms` is how long to wait for its output (default 10000). Setting either keeps output received before the deadline even if the channel is still open.
 - `{{rand}}` in `input` or `output` is replaced by a random 16-character hex token, new for each signature run and the same in all of that run's steps.
 - All steps must match for the signature to match. Quote values containing `: ` or a leading special character, otherwise the YAML will not parse and no signatures load.

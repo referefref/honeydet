@@ -110,10 +110,21 @@ func detectHoneypot(host string, ports []int, proto string, signatures Signature
 			defer snmpClient.Conn.Close()
 		}
 
-		rawPath := !isSSH && !isModbus && port != 161
+		// The raw engine also runs on an authenticated SSH port: there it takes the signatures
+		// that probe the service itself, and only shell-command signatures go over the session
+		rawPath := !isModbus && port != 161
 		var ps *portState
 		if rawPath {
 			sigs := portSignatures(signatures.Signatures, port, bypassPortCheck)
+			if isSSH {
+				var raw []HoneypotSignature
+				for _, s := range sigs {
+					if !isSSHExecSignature(s) {
+						raw = append(raw, s)
+					}
+				}
+				sigs = raw
+			}
 			ps = newPortState(limitsFor(timeout), sigs)
 			// Results are added in signature order, whatever order the workers finish in
 			for i, matched := range runPortSignatures(ps, host, port, proto, sigs, sigWorkers) {
@@ -133,8 +144,11 @@ func detectHoneypot(host string, ports []int, proto string, signatures Signature
 		}
 
 		for _, signature := range signatures.Signatures {
-			if rawPath {
+			if rawPath && !isSSH {
 				break
+			}
+			if isSSH && !isSSHExecSignature(signature) {
+				continue
 			}
 			if bypassPortCheck || isPortMatch(port, signature.Port) {
 				// SNMP (161) and Modbus (502) signatures send OIDs and register requests rather

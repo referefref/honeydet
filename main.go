@@ -77,6 +77,9 @@ type HoneypotSignature struct {
 	Steps      []Step `yaml:"steps"`
 	Confidence string `yaml:"confidence"`
 	Comment    string `yaml:"comment"`
+	// Optional: "true" or "false" to say whether the signature's steps are shell commands for an
+	// authenticated SSH session (-u/-pw). Unset: decided from the steps (see isSSHExecSignature)
+	SSHExec string `yaml:"ssh_exec"`
 }
 
 type Step struct {
@@ -166,7 +169,7 @@ func logo() {
   I+ :I+=I+  7I =I+ I7   I7~ :I?   +I,    II,II  I7~ :I?=I=
       =, I7III: =I= I7    IIIII    +I,     II7I   IIIII ~I+
 
-      Go Honeypot Detector, Dec 2026, Version 1.9.0
+      Go Honeypot Detector, Dec 2026, Version 1.9.1
 `))
 }
 
