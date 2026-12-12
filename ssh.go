@@ -5,6 +5,7 @@ import (
 	"golang.org/x/crypto/ssh"
 	"io"
 	"net"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -75,6 +76,31 @@ func authenticateSSH(host string, port int, username, password string, timeout i
 	}
 
 	return client, err
+}
+
+// sshProtocolInput matches inputs that are SSH or HTTP protocol data rather than shell commands
+var sshProtocolInput = regexp.MustCompile(`^(SSH-|[A-Z]+ \S+ HTTP/)`)
+
+// isSSHExecSignature reports whether a signature's steps are shell commands to run over an
+// authenticated SSH session. Signatures that probe the raw service (hex or empty input, SSH or
+// HTTP protocol text, silent-close checks, reconnects or timing) run on a plain connection
+// instead, as they do without credentials. The ssh_exec field overrides the decision.
+func isSSHExecSignature(s HoneypotSignature) bool {
+	if v, err := strconv.ParseBool(s.SSHExec); err == nil {
+		return v
+	}
+	for _, st := range s.Steps {
+		if st.InputType != "" && st.InputType != "string" {
+			return false
+		}
+		if strings.TrimSpace(st.Input) == "" || sshProtocolInput.MatchString(st.Input) {
+			return false
+		}
+		if st.OutputMatchType == "no-response" || st.Reconnect || hasTimingConstraint(st) {
+			return false
+		}
+	}
+	return len(s.Steps) > 0
 }
 
 // executeSSHCommand runs step.Input as an exec request and returns its output.

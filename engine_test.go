@@ -386,3 +386,31 @@ func TestLimitsFor(t *testing.T) {
 		t.Fatalf("flags not applied (cap below first byte is raised): %+v", l)
 	}
 }
+
+func TestIsSSHExecSignature(t *testing.T) {
+	cmd := HoneypotSignature{Steps: []Step{{InputType: "string", Input: "uname -a", OutputMatchType: "regex", Output: "x"}}}
+	cases := []struct {
+		name string
+		sig  HoneypotSignature
+		want bool
+	}{
+		{"shell command", cmd, true},
+		{"no input_type", HoneypotSignature{Steps: []Step{{Input: "id", OutputMatchType: "regex"}}}, true},
+		{"hex input", HoneypotSignature{Steps: []Step{{InputType: "hex", Input: "00"}}}, false},
+		{"empty input", HoneypotSignature{Steps: []Step{{InputType: "string", Input: ""}}}, false},
+		{"whitespace input", HoneypotSignature{Steps: []Step{{InputType: "string", Input: "\r"}}}, false},
+		{"ssh banner", HoneypotSignature{Steps: []Step{{InputType: "string", Input: "SSH-2.0-OpenSSH_9.2p1\r"}}}, false},
+		{"http request", HoneypotSignature{Steps: []Step{{InputType: "string", Input: "GET / HTTP/1.1\r\n\r\n"}}}, false},
+		{"silent close", HoneypotSignature{Steps: []Step{{InputType: "string", Input: "x", OutputMatchType: "no-response"}}}, false},
+		{"reconnect", HoneypotSignature{Steps: []Step{{InputType: "string", Input: "x", Reconnect: true}}}, false},
+		{"timing", HoneypotSignature{Steps: []Step{{InputType: "string", Input: "x", MaxResponseMs: 500}}}, false},
+		{"override true", HoneypotSignature{SSHExec: "true", Steps: []Step{{InputType: "hex", Input: "00"}}}, true},
+		{"override false", HoneypotSignature{SSHExec: "false", Steps: cmd.Steps}, false},
+		{"no steps", HoneypotSignature{}, false},
+	}
+	for _, c := range cases {
+		if got := isSSHExecSignature(c.sig); got != c.want {
+			t.Errorf("%s: got %v, want %v", c.name, got, c.want)
+		}
+	}
+}
