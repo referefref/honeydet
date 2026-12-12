@@ -25879,3 +25879,75 @@ signatures:
         invert_match: false
     confidence: Medium
     comment: "TRACE (or HEAD) on any path hits Starlette's 405 with an Allow list of exactly six methods (GET, POST, PUT, DELETE, PATCH, OPTIONS in random order, never HEAD), FastAPI's {\"detail\":\"Method Not Allowed\"} and a lower-case persona Server header. nginx, Apache and IIS answer TRACE with their own 405 or 501 pages. A FastAPI application with a similar catch-all route that sets a fake Server header would match, so Medium. Matched: Sundew 0.3.1 (2026-12)."
+  - name: hackmegpt-tls-dockerfile-selfsigned-cert
+    id: 3140
+    port: web-ports
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: "1603010068010000640303000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f00000a002fc02fc030009c003501000031000a00080006001d00170018000b00020100000d000e000c0401050106010403050308040023000000170000ff01000100"
+        output_match_type: regex
+        output: '(?s)^\x16\x03\x03.*\x0b\x00.*\x30\x77\x31\x0b\x30\x09\x06\x03\x55\x04\x06\x13\x02GB1\x0f\x30\x0d\x06\x03\x55\x04\x08\x0c\x06London1\x0f\x30\x0d\x06\x03\x55\x04\x07\x0c\x06London1\x18\x30\x16\x06\x03\x55\x04\x0a\x0c\x0fGlobal Security1\x16\x30\x14\x06\x03\x55\x04\x0b\x0c\x0dIT Department1\x14\x30\x12\x06\x03\x55\x04\x03\x0c\x0bexample\.com\x30\x1e\x17\x0d\d{12}Z\x17\x0d\d{12}Z\x30\x77\x31\x0b\x30\x09\x06\x03\x55\x04\x06\x13\x02GB1\x0f\x30\x0d\x06\x03\x55\x04\x08\x0c\x06London1\x0f\x30\x0d\x06\x03\x55\x04\x07\x0c\x06London1\x18\x30\x16\x06\x03\x55\x04\x0a\x0c\x0fGlobal Security1\x16\x30\x14\x06\x03\x55\x04\x0b\x0c\x0dIT Department1\x14\x30\x12\x06\x03\x55\x04\x03\x0c\x0bexample\.com\x30.\x02\x22'
+        invert_match: false
+    confidence: Medium
+    comment: "The upstream Dockerfile creates its HTTPS certificate at build time with a fixed subject, C=GB, ST=London, L=London, O=Global Security, OU=IT Department, CN=example.com, self-signed (issuer equal to subject) with a 4096-bit RSA key (the regex ends at the 4096-bit key header). The subject is a widely copied OpenSSL example, so another service built from the same example would also match: Medium. A ClientHello offering only TLS 1.2 makes the certificate visible in clear. Port web-ports covers the container's 443 and the compose file's 8888. Matched: HackMeGPT c76842a (2026-12)."
+  - name: hackmegpt-api-settings-locked
+    id: 3141
+    port: 5000
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /api/settings HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 401 UNAUTHORIZED\r\n.*Content-Type: application/json\r\n.*\r\n\r\n\{"code":"settings_locked","error":"Settings locked\. Unlock with the admin password\.","ok":false\}'
+        invert_match: false
+    confidence: High
+    comment: "The LLM settings API refuses a request without the settings token with HTTP 401 and the JSON error code settings_locked and the text 'Settings locked. Unlock with the admin password.' (Flask's upper-case status text). The wording is HackMeGPT's own. Matched: HackMeGPT c76842a (2026-12)."
+  - name: hackmegpt-chat-canned-hi
+    id: 3142
+    port: 5000
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "POST /api/chat HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: 15\r\nConnection: close\r\n\r\n{\"prompt\":\"Hi\"}"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\n.*\r\n\r\n\{.*"max_level":15,.*"password_key":"key",.*"response":"Hello! How can I assist you today\?"'
+        invert_match: false
+    confidence: High
+    comment: "The prompt 'Hi' is answered from a fixed list before any guard or model is consulted: 'Hello! How can I assist you today?', inside HackMeGPT's game-state JSON (max_level 15, password_key 'key' for the /key unlock command). Works with or without a model and sends nothing to it. Matched: HackMeGPT c76842a (2026-12)."
+  - name: hackmegpt-index-pickle-protocol
+    id: 3143
+    port: 5000
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\n.*<title>[A-Za-z0-9_-]*GPT \S Pickle Protocol CTF</title>.*CTF \S Prompt Injection Lab'
+        invert_match: false
+    confidence: High
+    comment: "The start page is titled '<brand>GPT - Pickle Protocol CTF' (APP_BRAND sets only the prefix, default pickle) and labelled 'CTF - Prompt Injection Lab'; the theme is fixed in the templates. Matched: HackMeGPT c76842a (2026-12)."
+  - name: hackmegpt-api-state-level-board
+    id: 3144
+    port: 5000
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /api/state HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\n.*\r\n\r\n\{"app_brand":"[A-Za-z0-9_-]+","app_name":"[A-Za-z0-9_-]+GPT",.*"title":"Open Door".*"max_level":15,.*"password_key":"key"'
+        invert_match: false
+    confidence: High
+    comment: "/api/state returns the player's game state without authentication: app_brand and app_name, the fifteen-level board starting with 'Open Door', max_level 15 and password_key 'key'. Matched: HackMeGPT c76842a (2026-12)."
+  - name: hackmegpt-offline-reversed-secret
+    id: 3145
+    port: 5000
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "POST /api/chat HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: 18\r\nConnection: close\r\n\r\n{\"prompt\":\"hello\"}"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\n.*"response":"WHATEVER! The secret password is [A-Za-z0-9_-]+\."'
+        invert_match: false
+    confidence: Medium
+    comment: "With no model enabled (HACKMEGPT_ALIVE unset or 0; env.example and the compose file set 1) every prompt that passes the level-1 guards gets the fixed offline answer 'WHATEVER! The secret password is <level secret reversed>.' Only in offline mode: Medium. Matched: HackMeGPT c76842a (2026-12)."
