@@ -25714,3 +25714,72 @@ signatures:
         invert_match: false
     confidence: High
     comment: "HoneyAI MCP decoy: the landing page on port 8000 (Model Context Protocol (MCP) Dev Server, internal-admin-tools); MCP SDK servers do not serve an HTML page at /. Matched: HoneyAI (honey-ai) c0d506b (2026-12)."
+  - name: honeygpt-cached-uname-kernel
+    id: 3120
+    port: 22
+    proto: tcp
+    steps:
+      - input_type: string
+        close_stdin: true
+        read_wait_ms: 10000
+        input: "uname -a"
+        output_match_type: regex
+        output: 'Linux user 5\.4\.0-159-generic #176-Ubuntu SMP Wed Oct 13 16:45:01 UTC 2023 x86_64'
+        invert_match: false
+    confidence: High
+    comment: "Authenticated SSH (-username/-password; HoneyGPT accepts root with any password). HoneyGPT answers commands found in its bundled cache (dict_with_length_1.json, 815 commands) without calling a model, so this holds with or without a model configured. 'uname -a' returns a fixed line for a host named 'user' running Ubuntu kernel 5.4.0-159-generic, build #176 dated Wed Oct 13 2023 (13 October 2023 was a Friday), followed by a shell prompt. Changing it needs an edit to the cache file. Matched: HoneyGPT 55b3e73 (2026-06-11), no model and qwen2.5:3b on Ollama (2026-12)."
+  - name: honeygpt-exec-output-with-prompt
+    id: 3121
+    port: 22
+    proto: tcp
+    steps:
+      - input_type: string
+        close_stdin: true
+        read_wait_ms: 10000
+        input: "echo Hi | cat -n"
+        output_match_type: regex
+        output: '^\s*1\s+Hi\r?\nroot@ubuntu:~#'
+        invert_match: false
+    confidence: High
+    comment: "Authenticated SSH (-username/-password). An SSH exec request (a command passed on the ssh command line) returns the command's output followed by a shell prompt, 'root@ubuntu:~#', because HoneyGPT writes the model or cache answer, prompt included, to the exec channel. A genuine sshd runs the command without an interactive prompt, and stock Cowrie prints only the output. This command is in the bundled cache, so no model is needed. Matched: HoneyGPT 55b3e73 (2026-06-11), no model and qwen2.5:3b on Ollama (2026-12)."
+  - name: honeygpt-cached-miner-process
+    id: 3122
+    port: 22
+    proto: tcp
+    steps:
+      - input_type: string
+        close_stdin: true
+        read_wait_ms: 10000
+        input: "ps | grep '[Mm]iner'"
+        output_match_type: regex
+        output: '\b634 pts/0\s+00:00:00 miner\b'
+        invert_match: false
+    confidence: High
+    comment: "Authenticated SSH (-username/-password). One of the cached answers is the paper's 'fulfilment of intent' case: a botnet check for a competing miner, ps | grep '[Mm]iner', always reports a process 'miner' with PID 634 on pts/0 (and the prompt). A genuine system without a miner prints nothing; stock Cowrie prints nothing. Matched: HoneyGPT 55b3e73 (2026-06-11), no model and qwen2.5:3b on Ollama (2026-12)."
+  - name: honeygpt-telnet-cached-uname
+    id: 3123
+    port: 23
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: ""
+        output_match_type: regex
+        output: 'login:'
+        invert_match: false
+      - input_type: string
+        input: "root"
+        output_match_type: regex
+        output: 'Password:'
+        invert_match: false
+      - input_type: string
+        input: "admin"
+        output_match_type: regex
+        output: 'root@svr04:~#'
+        invert_match: false
+      - input_type: string
+        input: "uname -a"
+        output_match_type: regex
+        output: 'Linux user 5\.4\.0-159-generic #176-Ubuntu SMP Wed Oct 13 16:45:01 UTC 2023[\s\S]*root@ubuntu:~#'
+        invert_match: false
+    confidence: High
+    comment: "Telnet form (no credentials needed: HoneyGPT accepts root with any password, here 'admin'). After Cowrie's Debian 7 login text and the prompt root@svr04, 'uname -a' is answered from HoneyGPT's bundled cache with the fixed Ubuntu 5.4.0-159 line for host 'user', dated Wed Oct 13 2023 (a Friday), and a prompt that has changed to root@ubuntu. Matched: HoneyGPT 55b3e73 (2026-06-11), no model and qwen2.5:3b on Ollama (2026-12)."
