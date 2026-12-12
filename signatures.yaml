@@ -25951,3 +25951,15 @@ signatures:
         invert_match: false
     confidence: Medium
     comment: "With no model enabled (HACKMEGPT_ALIVE unset or 0; env.example and the compose file set 1) every prompt that passes the level-1 guards gets the fixed offline answer 'WHATEVER! The secret password is <level secret reversed>.' Only in offline mode: Medium. Matched: HackMeGPT c76842a (2026-12)."
+  - name: honeyagents-rebel-alliance-demo-site
+    id: 3150
+    port: 80
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET / HTTP/1.1\r\nHost: www.rebel-alliance.com\r\nUser-Agent: Mozilla/5.0\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.[01] 200 OK\r\n.*\r\n\r\n<!DOCTYPE html>\s*<html>\s*<head>\s*<title>Rebel Alliance Network Access</title>.*Rebel Alliance Network'
+        invert_match: false
+    confidence: High
+    comment: "The bundled demo web site that the reverse proxy protects: an ASCII-art 'Rebel Alliance Network Access' page (2049 bytes) served by httpd behind nginx for any Host header. An operator who replaces web_server/index.html with real content removes this fingerprint. Matched: HoneyAgents 43d4114 with nginx 1.31.11 / httpd 2.4.72 (2026-12)."
