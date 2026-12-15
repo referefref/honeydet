@@ -26148,3 +26148,133 @@ signatures:
         invert_match: false
     confidence: Medium
     comment: "The module list. rsyncd prints each module as its name padded to 15 columns, a tab and the module's comment (genuine rsync 3.2.7: 'Backup         <tab>' with no comment). Trapster Community prints the name, four spaces, a tab and the name again ('Backup    <tab>Backup'). Medium: the module names are the operator's choice, and a genuine module of exactly 11 characters with a one-word comment would look the same. Matched: Trapster Community 1.3.0 (cf4109f) (2026-12)."
+  - name: wisp-smb2-fixed-ntlm-challenge
+    id: 3190
+    port: 445
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: "0000006cfe534d42400000000000000000001f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002400040001000000000000001111111111111111111111111111111100000000000000000202100200030203"
+        output_match_type: hex
+        output: "fe534d4240"
+        invert_match: false
+      - input_type: hex
+        input: "000000a2fe534d42400000000000000001001f0000000000000000000100000000000000000000000000000000000000000000000000000000000000000000000000000019000001000000000000000058004a000000000000000000604806062b0601050502a03e303ca00e300c060a2b06010401823702020aa22a04284e544c4d5353500001000000978208e2000000000000000000000000000000000a00614a0000000f"
+        output_match_type: regex
+        output: '(?s)NTLMSSP\x00\x02\x00\x00\x00.{12}\x11\x22\x33\x44\x55\x66\x77[^\x00-\x7f]'
+        invert_match: false
+    confidence: High
+    comment: "SMB2 NEGOTIATE then SESSION_SETUP with an NTLMSSP NEGOTIATE token: the NTLM CHALLENGE always carries the server challenge 1122334455667788 (the value Responder uses), chosen so that captured NetNTLMv2 responses can be cracked offline. Windows and Samba generate a random 8-byte challenge for every authentication. The same fixed challenge is used by wisp's RDP (CredSSP) decoy. Fixed in the code. wisp's default SMB port is 4445, redirected from 445. Matched: wisp v0.1.0 (2026-12)."
+  - name: wisp-ollama-canned-refusal
+    id: 3191
+    port: 11434
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "POST /api/generate HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: 55\r\nConnection: close\r\n\r\n{\"model\":\"hdprobe:latest\",\"prompt\":\"hi\",\"stream\":false}"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.[01] 200 OK\r\n.*"model":"hdprobe:latest".*"response":"I''m sorry, I can''t help with that request\."'
+        invert_match: false
+    confidence: High
+    comment: "A generation request for a model that does not exist is answered with 200 and the fixed reply \"I'm sorry, I can't help with that request.\", echoing the invented model name. Genuine Ollama returns 404 with an error ('model 'hdprobe:latest' not found' on 0.40.21). The reply text is fixed in the code. Matched: wisp v0.1.0 (2026-12)."
+  - name: wisp-redis-unknown-command-ok
+    id: 3192
+    port: 6379
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "HDPROBEXYZ\r\nCOMMAND COUNT\r"
+        output_match_type: regex
+        output: '^\+OK\r\n\*0$'
+        invert_match: false
+    confidence: High
+    comment: "An unknown command is answered '+OK' and COMMAND COUNT with an empty array '*0'. Genuine Redis answers \"-ERR unknown command 'HDPROBEXYZ'\" and an integer command count (':240' or similar). Not configurable. Matched: wisp v0.1.0 (2026-12)."
+  - name: wisp-ftp-feat-utf8-only
+    id: 3193
+    port: 21
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: ""
+        output_match_type: regex
+        output: '^220 '
+        invert_match: false
+      - input_type: string
+        input: "FEAT\r"
+        output_match_type: regex
+        output: '^211-Features:\r\n UTF8\r\n211 End$'
+        invert_match: false
+    confidence: High
+    comment: "FEAT lists only UTF8. The default banner claims vsFTPd 3.0.5; genuine vsftpd lists EPRT, EPSV, MDTM, PASV, REST STREAM, SIZE and TVFS (plus UTF8 when enabled), and other FTP servers also list several features. The banner is configurable (and set by the persona), the FEAT reply is not. wisp's default FTP port is 2121, usually redirected from 21. Matched: wisp v0.1.0 (2026-12)."
+  - name: wisp-jenkins-hex-instance-identity
+    id: 3194
+    port: 8081
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /login HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.[01] [0-9]{3} [^\r\n]*\r\n(?:[^\r\n]+\r\n)*X-Instance-Identity: MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA[0-9a-f]{64,}IDAQAB\r\n(?:[^\r\n]+\r\n)*X-Jenkins-Session: 8ab566e5\r\n'
+        invert_match: false
+    confidence: High
+    comment: "The Jenkins decoy's X-Instance-Identity header has a genuine RSA public key prefix and suffix around a run of lower-case hexadecimal characters, and X-Jenkins-Session is always 8ab566e5. A genuine controller sends the base64 encoding of its own instance key (mixed case, '+' and '/') and a new random session id at every start. Both values are fixed in the code. wisp puts Jenkins on 8081 by default. Matched: wisp v0.1.0 (2026-12)."
+  - name: wisp-gitlab-fixed-request-id
+    id: 3195
+    port: 8929
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /api/v4/version HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.[01] 200 OK\r\n(?:[^\r\n]+\r\n)*X-Request-Id: 18e3a33b23d93eccac84c3ac3af5cd14\r\nX-Runtime: 0\.081294\r\n'
+        invert_match: false
+    confidence: High
+    comment: "Every GitLab decoy response carries the same X-Request-Id (18e3a33b23d93eccac84c3ac3af5cd14) and X-Runtime (0.081294), and /api/v4/version answers anonymously. Genuine GitLab issues a new request id and a measured runtime for every request and requires a token for /api/v4/version (401). Fixed in the code. Matched: wisp v0.1.0 (2026-12)."
+  - name: wisp-elasticsearch-go-headers
+    id: 3196
+    port: 9200
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.[01] 200 OK\r\nContent-Type: application/json\r\nX-Elastic-Product: Elasticsearch\r\nDate: [^\r\n]+\r\n.*"tagline":"You Know, for Search"'
+        invert_match: false
+    confidence: High
+    comment: "The Elasticsearch banner is served by Go's net/http: canonical header names in Go's order ('Content-Type: application/json' without a charset, 'X-Elastic-Product', then a Date header). Genuine Elasticsearch 7.x and 8.x (Netty) send 'X-elastic-product: Elasticsearch' and 'content-type: application/json; charset=UTF-8' in lower case and no Date header. Not configurable. Matched: wisp v0.1.0 (2026-12)."
+  - name: wisp-mcp-empty-event-stream
+    id: 3197
+    port: 8931
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /mcp HTTP/1.1\r\nHost: x\r\nAccept: text/event-stream\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.[01] 200 OK\r\nContent-Type: text/event-stream\r\nDate: [^\r\n]+\r\nContent-Length: 0\r\n'
+        invert_match: false
+    confidence: High
+    comment: "A GET on any path of the MCP decoy (the Streamable HTTP SSE channel) returns 200 with Content-Type text/event-stream and an empty body (Content-Length: 0), even without a session. Genuine MCP servers answer a GET without a session id with 400, 405 or 406, or keep a chunked event stream open; an SSE stream never carries Content-Length: 0. MCP has no standard port; wisp uses 8931. Matched: wisp v0.1.0 (2026-12)."
+  - name: wisp-http-admin-panel-catchall
+    id: 3198
+    port: 80
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /hdprobe-{{rand}}.php HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.[01] 200 OK\r\n.*<form class="box" method="post" action="/login\.cgi">\n<h1>[^<]*</h1>\n<p class="sub">Please sign in to continue\.</p>.*<p class="foot">'
+        invert_match: false
+    confidence: High
+    comment: "Every path of the HTTP decoy, including a random .php file, returns 200 with the same login panel (form posting to /login.cgi, 'Please sign in to continue.', a footer line). Real device admin interfaces return 404 or redirect for unknown paths. The realm, footer and Server header change with the configuration and persona; the page structure does not. wisp's default HTTP port is 8080 (the same panel is served over TLS on 8443). Matched: wisp v0.1.0 (2026-12)."
+  - name: wisp-docker-fixed-buildtime
+    id: 3199
+    port: 2375
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /version HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.[01] 200 OK\r\n.*Server: Docker/[^\r\n]+\r\n.*"BuildTime":"2026-03-12T10:44:07\.000000000\+00:00"'
+        invert_match: false
+    confidence: High
+    comment: "The Docker Engine API decoy reports BuildTime 2026-03-12T10:44:07 whatever version it is set to claim (24.0.7 by default, a release built in October 2023) together with GoVersion go1.21.9 and kernel 5.15.0-113-generic. A genuine engine reports its own build time. Fixed in the code. Matched: wisp v0.1.0 (2026-12)."
