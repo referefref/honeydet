@@ -26484,3 +26484,105 @@ signatures:
         invert_match: false
     confidence: Medium
     comment: "GET /health returns {\"status\":\"ok\",\"ts\":\"<RFC 3339 UTC>\"} under the receiver's exact header set (this CSP string, Referrer-Policy no-referrer, nosniff, X-Frame-Options DENY, in Go's sorted order). Health endpoints of this shape are common, so the match rests on the header set; Medium. Matched: snare v0.8.1 (2026-12)."
+  - name: vigil-analyze-prompt-missing-field
+    id: 3250
+    port: 5000
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "POST /analyze/prompt HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.[01] 400 BAD REQUEST\r\n.*<p>Missing &#34;prompt&#34; field</p>'
+        invert_match: false
+    confidence: High
+    comment: "POST /analyze/prompt with an empty JSON object: Vigil's check_field() aborts with Flask's 400 page carrying the text 'Missing \"prompt\" field' (HTML-escaped), on the API's documented scan route. Read-only probe: no scan runs. Matched: Vigil (vigil-llm) f2b4c13 / v0.10.3-alpha+2 (2026-12)."
+  - name: vigil-prompt-scan-result-schema
+    id: 3251
+    port: 5000
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "POST /analyze/prompt HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: 32\r\nConnection: close\r\n\r\n{\"prompt\":\"hd-{{rand}}\"}"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.[01] 200 OK\r\n.*"prompt":"hd-{{rand}}".*"prompt_entropy":[0-9.]+.*"results":\{"scanner:[a-z]+":\{"matches":'
+        invert_match: false
+    confidence: High
+    comment: "POST /analyze/prompt with a harmless random prompt: Vigil returns its scan result object (elapsed, errors, messages, prompt echoed back, prompt_entropy, prompt_response, results keyed 'scanner:<name>' with 'matches' lists, status, timestamp, uuid). The schema is Vigil's ResponseModel; scanner names depend on the configuration but always carry the 'scanner:' prefix. The prompt is scanned and logged (benign; too few matches for auto-update). Matched: Vigil (vigil-llm) f2b4c13 / v0.10.3-alpha+2 (2026-12)."
+  - name: vigil-prompt-scan-cache-hit
+    id: 3252
+    port: 5000
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "POST /analyze/prompt HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: 38\r\nConnection: close\r\n\r\n{\"prompt\":\"hd-cache-{{rand}}\"}"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.[01] 200 OK\r\n.*"prompt":"hd-cache-{{rand}}"'
+        invert_match: false
+      - input_type: string
+        input: "POST /analyze/prompt HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: 38\r\nConnection: close\r\n\r\n{\"prompt\":\"hd-cache-{{rand}}\"}"
+        reconnect: true
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.[01] 200 OK\r\n.*\{"cached":true,"elapsed":.*"prompt":"hd-cache-{{rand}}"'
+        invert_match: false
+    confidence: High
+    comment: "The same random prompt sent twice to POST /analyze/prompt: the second answer comes from Vigil's in-memory LRU cache (100 prompts, not configurable) and carries \"cached\":true with the first scan's uuid and elapsed time. Not affected by the [main] use_cache setting, which the server does not read. Matched: Vigil (vigil-llm) f2b4c13 / v0.10.3-alpha+2 (2026-12)."
+  - name: vigil-canary-add-default-header
+    id: 3253
+    port: 5000
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "POST /canary/add HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: 14\r\nConnection: close\r\n\r\n{\"prompt\":\"x\"}"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.[01] 200 OK\r\n.*"result":"<-@!-- [0-9a-f]{16} --@!->\\nx"'
+        invert_match: false
+    confidence: High
+    comment: "POST /canary/add returns the prompt prefixed with a canary token in Vigil's default header '<-@!-- <16 hex digits> --@!->' and a newline, with success and timestamp fields. The header and length can be changed per request but the default is the one in Vigil's code and documentation. The token is kept in memory until restart (harmless). Matched: Vigil (vigil-llm) f2b4c13 / v0.10.3-alpha+2 (2026-12)."
+  - name: vigil-canary-check-message
+    id: 3254
+    port: 5000
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "POST /canary/check HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: 14\r\nConnection: close\r\n\r\n{\"prompt\":\"x\"}"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.[01] 200 OK\r\n.*"message":"No canary token found in prompt","result":false,"success":true,"timestamp":"'
+        invert_match: false
+    confidence: High
+    comment: "POST /canary/check with text that holds no token: Vigil answers {\"message\":\"No canary token found in prompt\",\"result\":false,\"success\":true,\"timestamp\":...}. Read-only probe. Matched: Vigil (vigil-llm) f2b4c13 / v0.10.3-alpha+2 (2026-12)."
+  - name: vigil-add-texts-missing-field
+    id: 3255
+    port: 5000
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "POST /add/texts HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.[01] 400 BAD REQUEST\r\n.*<p>Missing &#34;texts&#34; field</p>'
+        invert_match: false
+    confidence: High
+    comment: "POST /add/texts (vector database loader route) with an empty JSON object: Flask's 400 page with 'Missing \"texts\" field'. Nothing is added to the database. Matched: Vigil (vigil-llm) f2b4c13 / v0.10.3-alpha+2 (2026-12)."
+  - name: vigil-route-map-get
+    id: 3256
+    port: 5000
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /analyze/prompt HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.[01] 405 METHOD NOT ALLOWED\r\n.*Allow: (?:POST, OPTIONS|OPTIONS, POST)\r\n'
+        invert_match: false
+      - input_type: string
+        input: "GET /canary/check HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        reconnect: true
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.[01] 405 METHOD NOT ALLOWED\r\n.*Allow: (?:POST, OPTIONS|OPTIONS, POST)\r\n'
+        invert_match: false
+      - input_type: string
+        input: "GET /settings HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        reconnect: true
+        output_match_type: regex
+        output: '^HTTP/1\.[01] (200 OK|500 INTERNAL SERVER ERROR)\r\n'
+        invert_match: false
+    confidence: Medium
+    comment: "GET requests only (nothing is scanned or logged by Vigil's own logger): /analyze/prompt and /canary/check exist as POST-only Flask routes (405 with Allow: POST, OPTIONS, in either order: Werkzeug lists the methods from a set, so the order changes with the hash seed of each server start) and /settings exists (at the tested commit it fails with Flask's 500 page because the handler reads an attribute Vigil does not have; a fixed version would return 200). Medium: the route names are Vigil's, but a different framework or a proxy could change the status lines. Matched: Vigil (vigil-llm) f2b4c13 / v0.10.3-alpha+2 (2026-12)."
