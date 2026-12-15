@@ -88,7 +88,7 @@ func detectHoneypot(host string, ports []int, proto string, signatures Signature
 			}
 		} else if port == 502 {
 			isModbus = true
-			modbusClient, err := setupModbusClient(host, port, time.Duration(timeout)*time.Second)
+			modbusClient, err = setupModbusClient(host, port, time.Duration(timeout)*time.Second)
 			if err != nil {
 				if *debug {
 					fmt.Println(color.Ize(color.Red, fmt.Sprintf("[Debug] Error setting up Modbus client for host %s: %s", host, err)))

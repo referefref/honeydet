@@ -169,7 +169,7 @@ func logo() {
   I+ :I+=I+  7I =I+ I7   I7~ :I?   +I,    II,II  I7~ :I?=I=
       =, I7III: =I= I7    IIIII    +I,     II7I   IIIII ~I+
 
-      Go Honeypot Detector, Dec 2026, Version 1.9.1
+      Go Honeypot Detector, Dec 2026, Version 1.9.2
 `))
 }
 
