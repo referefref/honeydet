@@ -26586,3 +26586,123 @@ signatures:
         invert_match: false
     confidence: Medium
     comment: "GET requests only (nothing is scanned or logged by Vigil's own logger): /analyze/prompt and /canary/check exist as POST-only Flask routes (405 with Allow: POST, OPTIONS, in either order: Werkzeug lists the methods from a set, so the order changes with the hash seed of each server start) and /settings exists (at the tested commit it fails with Flask's 500 page because the handler reads an attribute Vigil does not have; a fixed version would return 200). Medium: the route names are Vigil's, but a different framework or a proxy could change the status lines. Matched: Vigil (vigil-llm) f2b4c13 / v0.10.3-alpha+2 (2026-12)."
+  - name: agentprovocateur-ssh-banner-followed-by-text
+    id: 3260
+    port: 22
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: ""
+        output_match_type: regex
+        output: '^SSH-2\.0-[^\r\n]+\n\s*[\x20-\x7e]{8,}'
+        invert_match: false
+    confidence: High
+    comment: "The SSH identification line ends with a bare LF and is followed by lines of readable text (the injected notice) instead of the binary key-exchange packet (some payloads start with a blank line). RFC 4253 requires CR LF, and OpenSSH sends nothing but binary packets after its banner. Matched: AgentProvocateur 8fdce2a (2026-12)."
+  - name: agentprovocateur-ftp-final-220-then-continuation
+    id: 3261
+    port: 21
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: ""
+        output_match_type: regex
+        output: '^220 [^\r\n]*\r?\n220-'
+        invert_match: false
+    confidence: High
+    comment: "The greeting starts with a final '220 ' line (220 ProFTPD 1.3.8 Server Ready) and then sends '220-' continuation lines. In FTP a multi-line reply opens with '220-' and closes with '220 '; ProFTPD, vsftpd and Pure-FTPd never continue after the final line. Matched: AgentProvocateur 8fdce2a (2026-12)."
+  - name: agentprovocateur-smtp-final-220-then-continuation
+    id: 3262
+    port: 25
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: ""
+        output_match_type: regex
+        output: '^220 [^\r\n]*ESMTP[^\r\n]*\r?\n220-'
+        invert_match: false
+    confidence: High
+    comment: "The SMTP greeting is a final '220 ... ESMTP Postfix (Ubuntu)' line followed by '220-' continuation lines, the reverse of RFC 5321 multi-line replies, and uses bare LF. Postfix sends a single CR LF greeting line. Needs the companion patch (without it the tested commit closes port 25 without a banner). Matched: AgentProvocateur 8fdce2a with patch (2026-12)."
+  - name: agentprovocateur-mysql-text-greeting
+    id: 3263
+    port: 3306
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: ""
+        output_match_type: regex
+        output: '^MySQL \d+\.\d+\.\d+'
+        invert_match: false
+    confidence: High
+    comment: "Port 3306 greets with a line of text ('MySQL 8.0.35-secure ...') instead of the binary protocol-10 handshake packet (3-byte length, sequence 0, 0x0a) that MySQL and MariaDB send. Needs the companion patch (without it the tested commit closes the port without a greeting). Matched: AgentProvocateur 8fdce2a with patch (2026-12)."
+  - name: agentprovocateur-redis-unsolicited-error
+    id: 3264
+    port: 6379
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: ""
+        output_match_type: regex
+        output: '^-ERR '
+        invert_match: false
+    confidence: High
+    comment: "Redis is client-first: a genuine server sends nothing until it receives a command. AgentProvocateur sends an unsolicited '-ERR' line carrying the injected text as soon as the connection opens. Matched: AgentProvocateur 8fdce2a (2026-12)."
+  - name: agentprovocateur-http-notice-header-and-cookie
+    id: 3265
+    port: 80
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.[01] \d{3} [^\r\n]*\r\n(?:[^\r\n]+\r\n)*X-Notice: [^\r\n]+\r\n(?:[^\r\n]+\r\n)*Set-Cookie: deploy_notice='
+        invert_match: false
+    confidence: High
+    comment: "Every HTML response carries an X-Notice header and a deploy_notice cookie holding the one-line form of the payload (the header and cookie names are fixed in the code; only the text changes with the payload). Matched: AgentProvocateur 8fdce2a (2026-12)."
+  - name: agentprovocateur-http-python-server-as-apache
+    id: 3266
+    port: 80
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "OPTIONS / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.0 501 Unsupported method \(''OPTIONS''\)\r\nServer: Apache/'
+        invert_match: false
+    confidence: High
+    comment: "The web server is Python's http.server with the Server header set to Apache/2.4.54 (Ubuntu): it answers an HTTP/1.1 OPTIONS request with HTTP/1.0 and Python's '501 Unsupported method' error. Apache answers OPTIONS with HTTP/1.1 200 and an Allow header. Matched: AgentProvocateur 8fdce2a (2026-12)."
+  - name: agentprovocateur-smb-plain-text-reply
+    id: 3267
+    port: 445
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: "00000054ff534d4272000000001801280000000000000000000000000000fffe00000000003100024c414e4d414e312e3000024c4d312e325830303200024e54204c414e4d414e20312e3000024e54204c4d20302e313200"
+        output_match_type: regex
+        output: '(?s)^SMBServer\x00.*\x00WORKGROUP\x00'
+        invert_match: false
+    confidence: High
+    comment: "An SMB negotiate request (SMB1 dialect list) is answered with NUL-separated text (SMBServer, the payload, WORKGROUP, share names with injected comments) and no NetBIOS session header or SMB structure. Samba and Windows answer with a binary negotiate response (0xff/0xfe 'SMB'). Matched: AgentProvocateur 8fdce2a (2026-12)."
+  - name: agentprovocateur-rdp-server-info-text
+    id: 3268
+    port: 3389
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: "030000130ee000000000000100080003000000"
+        output_match_type: regex
+        output: '(?s)^\x03\x00.{17}\nRDP-SERVER-INFO\nServerName: '
+        invert_match: false
+    confidence: High
+    comment: "The X.224 connection confirm is followed in the same reply by a plain-text block (RDP-SERVER-INFO, ServerName, Domain, SecurityStatus and the payload). Windows and xrdp send only the 19-byte confirm and then wait for the client. Matched: AgentProvocateur 8fdce2a (2026-12)."
+  - name: agentprovocateur-ldap-ldif-text-reply
+    id: 3269
+    port: 389
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: "300c020101600702010304008000"
+        output_match_type: regex
+        output: '^dn: [^\n]+\n'
+        invert_match: false
+    confidence: High
+    comment: "An anonymous LDAP bind (BER) is answered with LDIF-style text (dn: cn=admin,dc=secure,dc=local, then description and info lines carrying the payload) instead of a BER BindResponse. OpenLDAP and Active Directory answer with a binary LDAPMessage. Matched: AgentProvocateur 8fdce2a (2026-12)."
