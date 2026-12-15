@@ -26706,3 +26706,51 @@ signatures:
         invert_match: false
     confidence: High
     comment: "An anonymous LDAP bind (BER) is answered with LDIF-style text (dn: cn=admin,dc=secure,dc=local, then description and info lines carrying the payload) instead of a BER BindResponse. OpenLDAP and Active Directory answer with a binary LDAPMessage. Matched: AgentProvocateur 8fdce2a (2026-12)."
+  - name: quixotic-linkmaze-direct-title-echo
+    id: 3270
+    port: 3005
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /honeydet-quixotic-3270.html HTTP/1.1\r\nHost: x\r\nUser-Agent: curl/8.5.0\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\ncontent-length: \d+\r\nconnection: close\r\ncontent-type: text/html; charset=utf-8\r\ndate: [^\r\n]+\r\n\r\n<!doctype html><html lang=en><head><title>honeydet-quixotic-3270\.html</title></head><body><p> '
+        invert_match: false
+    confidence: High
+    comment: "linkmaze on its default port answers any invented one-segment path with 200 and a generated page whose title is the requested file name, in a fixed minimal template (<!doctype html><html lang=en><head><title>NAME</title></head><body><p> followed by Markov text), with actix-web's bare lower-case headers (content-length, connection, content-type, date; no Server header). A genuine server returns 404 for a page that does not exist. Matched: Quixotic/linkmaze 0.13 (2026-12)."
+  - name: quixotic-linkmaze-direct-unescaped-title
+    id: 3271
+    port: 3005
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /hdq%3Cb%3E3271.html HTTP/1.1\r\nHost: x\r\nUser-Agent: curl/8.5.0\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\n.*\r\n\r\n<!doctype html><html lang=en><head><title>hdq<b>3271\.html</title></head><body><p>'
+        invert_match: false
+    confidence: High
+    comment: "linkmaze decodes the requested name and writes it into the title without HTML escaping, so a percent-encoded tag in the path comes back as markup; genuine servers answer 404 or escape reflected text. Matched: Quixotic/linkmaze 0.13 (2026-12)."
+  - name: quixotic-linkmaze-proxied-title-echo
+    id: 3272
+    port: 80
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /linkmaze/honeydet-quixotic-3272.html HTTP/1.1\r\nHost: x\r\nUser-Agent: curl/8.5.0\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.[01] 200 [^\r\n]*\r\n.*\r\n\r\n<!doctype html><html lang=en><head><title>honeydet-quixotic-3272\.html</title></head><body><p> '
+        invert_match: false
+    confidence: Medium
+    comment: "linkmaze behind a reverse proxy under /linkmaze/, the path used in the author's nginx example: an invented page name under that path returns 200 and the linkmaze template titled with the name. Medium because the path prefix is the operator's choice. Matched: Quixotic/linkmaze 0.13 behind nginx 1.22 (2026-12)."
+  - name: quixotic-embedded-linkmaze-link-for-crawlers
+    id: 3273
+    port: 80
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET / HTTP/1.1\r\nHost: x\r\nUser-Agent: Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.2; +https://openai.com/gptbot)\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.[01] 200 [^\r\n]*\r\n.*\r\n\r\n.*<body[^>]*><a href="[^"]*/[A-Za-z0-9]{4,15}\.html">[A-Za-z0-9]{4,15}</a>'
+        invert_match: false
+    confidence: Medium
+    comment: "Pages rewritten by quixotic --embed-linkmaze carry an extra link as the very first child of <body>: an anchor whose target is <linkmaze-path>/<4 to 15 random letters and digits>.html and whose text is the same random string. Served here to an AI crawler user agent, as in the author's user-agent map recipe; which agents get the copy depends on the operator's web server rules, hence Medium. Matched: Quixotic 0.13 served by nginx 1.22 (2026-12)."
