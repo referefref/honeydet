@@ -16,6 +16,9 @@ Signatures support multi-step, hex, string and regex detection on TCP and UDP.
 Features a SQL backend for persistent scans which can be managed through the web interface.
 Shodan API integration for non-private IPs, automatically adds shodan host information when the flag is set (currently CLI only)
 
+### What's new in 1.9.2
+- **Modbus signatures on port 502 no longer crash the scan.** A signature on port 502 whose input is read as a register address now uses the Modbus connection opened for the port. Before this fix, such a signature stopped honeydet with a nil-pointer error. Scans of other ports are unchanged.
+
 ### What's new in 1.9.1
 - **Scans with SSH credentials keep raw-service signatures on a plain connection.** With `-username` and `-password`, only signatures whose steps are shell commands now run over the authenticated session. Signatures that probe the service itself (hex or empty input, SSH or HTTP protocol text, silent-close checks, reconnects or timing) run on a plain connection, as they do without credentials. Previously they were sent as shell commands, which let several silent-close and text-reply signatures match genuine OpenSSH, and kept SSH-level checks such as key exchange tests from running when logged in. A signature can set `ssh_exec: true` or `false` to override the decision.
 
