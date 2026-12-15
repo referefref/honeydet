@@ -25991,3 +25991,160 @@ signatures:
         read_wait_ms: 30000
     confidence: High
     comment: "Requires -u/-pw (the decoy account) and honeydet 1.9.0+. When the model back end cannot be reached or refuses the request (any API error, for example a wrong key or an exhausted quota, by code reading; tested with the back end unreachable), SYNAPSE does not catch the error: the visitor receives a Python traceback through SYNAPSE's terminal_simulation and the openai client, and the session closes. Clean against genuine OpenSSH 9.2p1, shelLM, Limbosh, Cowrie and AlterHive with valid logins. Matched 5 of 5 on the lab instance, 3 of 3 on a fresh LXC deployment and 3 of 3 on the Docker version, back end unreachable (honeydet 1.9.1). Matched: SYNAPSE 5489938 with openai 3.68.0 (2026-12)."
+  - name: trapster-community-ssh-openssh9-kexinit-without-sntrup761
+    id: 3180
+    port: 22
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "SSH-2.0-OpenSSH_9.2p1 Debian-2+deb12u10\r\n"
+        output_match_type: regex
+        output: '(?s)^SSH-2\.0-OpenSSH_(?:9|10)\.[0-9]+[^\r\n]*\r\n.*(?:[^,]curve25519-sha256,curve25519-sha256@libssh\.org,ecdh-sha2-nistp256,ecdh-sha2-nistp384,ecdh-sha2-nistp521,diffie-hellman-group-exchange-sha256,diffie-hellman-group16-sha512,diffie-hellman-group18-sha512,diffie-hellman-group14-sha256(?:,ext-info-s)?(?:,kex-strict-s-v00@openssh\.com)?\x00|mlkem768x25519-sha256,curve25519-sha256,curve25519-sha256@libssh\.org,ecdh-sha2-nistp256,ecdh-sha2-nistp384,ecdh-sha2-nistp521(?:,diffie-hellman-group-exchange-sha256,diffie-hellman-group16-sha512,diffie-hellman-group18-sha512,diffie-hellman-group14-sha256)?(?:,ext-info-s)?(?:,kex-strict-s-v00@openssh\.com)?\x00)'
+        invert_match: false
+    confidence: High
+    comment: "Trapster Community's SSH service (asyncssh) announces an OpenSSH 9.x or 10.x version string and copies that release's key-exchange list, but drops the algorithms asyncssh does not implement: sntrup761x25519-sha512 (and its @openssh.com alias). Its KEXINIT therefore starts with curve25519-sha256 (9.0 to 9.8 personas, including the default OpenSSH_9.2p1 Debian-2+deb12u10) or has mlkem768x25519-sha256 directly followed by curve25519-sha256 (9.9 and 10.x personas). Every OpenSSH release since 9.0 offers sntrup761 by default, ahead of curve25519 (genuine 9.2p1 Debian-2+deb12u10, 9.6p1 Ubuntu-3ubuntu13.20 and 10.0p2 Debian-7+deb13u4 in the lab). The full list is required, so Cowrie, whose Twisted key exchange also starts with curve25519-sha256 but continues with group-exchange-sha1 and group14-sha1, does not match, nor does HoneyAI (Node.js ssh2), whose list ends with diffie-hellman-group14-sha1, nor the Go x/crypto/ssh server (mlkem768x25519-sha256 first, then diffie-hellman-group14-sha256 and group14-sha1 after the NIST curves). Matched: Trapster Community 1.3.0 (cf4109f) (2026-12)."
+  - name: trapster-community-ssh-openssh89-kexinit-without-sntrup761
+    id: 3181
+    port: 22
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "SSH-2.0-OpenSSH_8.9p1 Ubuntu-3ubuntu0.13\r\n"
+        output_match_type: regex
+        output: '(?s)^SSH-2\.0-OpenSSH_8\.9[^\r\n]*\r\n.*ecdh-sha2-nistp521,diffie-hellman-group-exchange-sha256,diffie-hellman-group16-sha512'
+        invert_match: false
+    confidence: High
+    comment: "The Ubuntu 22.04 persona of signature 3180: Trapster Community announces OpenSSH_8.9p1 but its key-exchange list goes straight from ecdh-sha2-nistp521 to diffie-hellman-group-exchange-sha256, without the sntrup761x25519-sha512@openssh.com that OpenSSH 8.9 offers between them by default (genuine OpenSSH_8.9p1 Ubuntu-3ubuntu0.18 in the lab). Matched: Trapster Community 1.3.0 (cf4109f) with an OpenSSH_8.9p1 Ubuntu version string (2026-12)."
+  - name: trapster-community-ftp-vsftpd-failed-login-without-delay
+    id: 3182
+    port: 21
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: ""
+        output_match_type: regex
+        output: '^220 \(vsFTPd [0-9.]+\)'
+        invert_match: false
+      - input_type: string
+        input: "USER anonymous\r\n"
+        output_match_type: regex
+        output: '^331 Please specify the password\.'
+        invert_match: false
+      - input_type: string
+        input: "PASS probe@example.com\r\n"
+        output_match_type: regex
+        output: '^530 Login incorrect\.'
+        invert_match: false
+        max_response_ms: 600
+    confidence: High
+    comment: "Trapster Community's FTP service copies vsftpd's replies (vsFTPd banner, 331 and 530 texts, three failed logins before disconnecting) but answers a failed PASS at once. vsftpd waits before every failed login (delay_failed_login, 1 s by default) and with PAM the pam_unix failure delay adds about 2 s more: genuine vsftpd 3.0.3 on Debian 12 answered after 3.0 to 3.9 s; the honeypot within a few milliseconds. Matched: Trapster Community 1.3.0 (cf4109f) (2026-12)."
+  - name: trapster-community-telnet-debian-unknown-terminal-type-accepted
+    id: 3183
+    port: 23
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: ""
+        output_match_type: hex
+        output: "fffb25fffb26fffd18fffd20fffd23fffd27fffd24"
+        invert_match: false
+      - input_type: hex
+        input: "fffe25fffe26fffb18fffc20fffc23fffc27fffc24"
+        output_match_type: hex
+        output: "fffa1801fff0"
+        invert_match: false
+      - input_type: hex
+        input: "fffa1800484450524f4245fff0"
+        output_match_type: hex
+        output: "fffb03fffd01fffd22fffd1ffffb05fffd21"
+        invert_match: false
+    confidence: High
+    comment: "Trapster Community's Debian 12 telnetd persona replays GNU inetutils telnetd's staged option negotiation (authentication, encryption, terminal type, speed, X display and environment first). The client agrees to send its terminal type and names one the host does not know (HDPROBE). Genuine inetutils-telnetd 2.4 on Debian 12 asks for the terminal type again (IAC SB TERMINAL-TYPE SEND), as it does until the client repeats itself; the honeypot accepts the first answer and goes straight on to its next stage (WILL SUPPRESS-GO-AHEAD, DO ECHO, DO LINEMODE, DO NAWS, WILL STATUS, DO LFLOW). Matched: Trapster Community 1.3.0 (cf4109f) (2026-12)."
+  - name: trapster-community-rsync-list-request-unknown-module
+    id: 3184
+    port: 873
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: ""
+        output_match_type: regex
+        output: '^@RSYNCD: [0-9]+\.[0-9]+'
+        invert_match: false
+      - input_type: string
+        input: "@RSYNCD: 31.0\n#list\n"
+        output_match_type: string
+        output: "@ERROR: unknown module '#list'"
+        invert_match: false
+    confidence: High
+    comment: "rsync daemons treat both an empty line and the module name #list as a request for the module list. Trapster Community lists its modules only for the empty line and answers #list with @ERROR: unknown module '#list' (lower-case, and the connection stays open); genuine rsync 3.2.7 lists its modules and closes with @RSYNCD: EXIT, and its error for a real unknown module reads 'Unknown module' and closes. Matched: Trapster Community 1.3.0 (cf4109f) (2026-12)."
+  - name: trapster-community-postgres-old-protocol-error-in-v3-format
+    id: 3185
+    port: 5432
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: "0000000800010000"
+        output_match_type: hex
+        output: "53464154414c0056464154414c00433041303030004d756e737570706f727465642066726f6e74656e642070726f746f636f6c20312e30"
+        invert_match: false
+    confidence: High
+    comment: "A startup packet asking for frontend protocol 1.0. PostgreSQL 14 and later reject it, and because the client asked for an old protocol the server writes the error in the old (protocol 2) format: E, then 'FATAL:  unsupported frontend protocol 1.0: server supports 3.0 to 3.0' as plain text (genuine PostgreSQL 14, 16 and 17 in the lab). Trapster Community sends the same text as a protocol 3 ErrorResponse with S, V, C 0A000, F, L and R fields. Matched: Trapster Community 1.3.0 (cf4109f) with its version 12, 15 and 17 personas (2026-12)."
+  - name: trapster-community-rdp-connection-confirm-for-non-tpkt-data
+    id: 3186
+    port: 3389
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET / HTTP/1.0\r\n\r\n"
+        output_match_type: hex
+        output: "0300000b06d054541234"
+        invert_match: false
+    confidence: High
+    comment: "An HTTP request sent to the RDP port. Trapster Community answers anything with an X.224 Connection Confirm built from the request's bytes (destination reference 'TT' copied from the HTTP text, source reference 0x1234). Windows Server 2022 resets the connection, as it also does for a Connection Request without an RDP negotiation request, and xrdp waits for a valid TPKT header. Matched: Trapster Community 1.3.0 (cf4109f) with its 2019 and 2022 personas (2026-12)."
+  - name: trapster-community-ldap-anonymous-search-errormessage-prefix
+    id: 3187
+    port: 389
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: "3025020101632004000a01020a0100020100020100010100870b6f626a656374436c6173733000"
+        output_match_type: string
+        output: "errorMessage: 000004DC: LdapErr:"
+        invert_match: false
+    confidence: High
+    comment: "An anonymous subtree search. Active Directory refuses it with operationsError and the text '000004DC: LdapErr: DSID-..., comment: In order to perform this operation a successful bind must be completed on the connection.' Trapster Community returns the same text with a literal 'errorMessage: ' prefix, and a fixed DSID-0C090C21 for every functional level (Windows Server 2022 DC in the lab: no prefix, DSID-0C090A58). Matched: Trapster Community 1.3.0 (cf4109f) (2026-12)."
+  - name: trapster-community-http-skin-with-bare-hypercorn-400
+    id: 3188
+    port: 80
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: "474554202f20485454502f312e310d0a486f73743a206c6f63616c686f73740d0a436f6e6e656374696f6e3a20636c6f73650d0a0d0a"
+        output_match_type: regex
+        output: '\r\nServer: [A-Za-z]'
+        invert_match: false
+      - input_type: hex
+        input: "48454c4c4f0d0a0d0a"
+        output_match_type: regex
+        output: '(?i)^HTTP/1\.1 400 \r\ncontent-length: 0\r\nconnection: close'
+        invert_match: false
+        reconnect: true
+    confidence: High
+    comment: "Trapster Community's web skins (nginx demo API, Apache on Ubuntu and Debian, IIS, FortiGate) send the imitated server's Server header, but a request line that cannot be parsed never reaches the skin: Hypercorn and h11 answer it with a bare 'HTTP/1.1 400 ' (no reason phrase), lower-case content-length: 0 and connection: close, no Server, Date or body. nginx 1.22 and Apache 2.4 answer '400 Bad Request' with their Server header and an HTML page; IIS also sends a reason phrase and a body. Matched: Trapster Community 1.3.0 (cf4109f) with the demo_api, default_apache, debian_apache and default_iis skins (2026-12)."
+  - name: trapster-community-rsync-module-list-name-as-comment
+    id: 3189
+    port: 873
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: ""
+        output_match_type: regex
+        output: '^@RSYNCD: [0-9]+\.[0-9]+'
+        invert_match: false
+      - input_type: string
+        input: "@RSYNCD: 31.0\n\n"
+        output_match_type: regex
+        output: '(?s)^[^\s]+ {4}\t[^\s]+\n.*@RSYNCD: EXIT'
+        invert_match: false
+    confidence: Medium
+    comment: "The module list. rsyncd prints each module as its name padded to 15 columns, a tab and the module's comment (genuine rsync 3.2.7: 'Backup         <tab>' with no comment). Trapster Community prints the name, four spaces, a tab and the name again ('Backup    <tab>Backup'). Medium: the module names are the operator's choice, and a genuine module of exactly 11 characters with a one-word comment would look the same. Matched: Trapster Community 1.3.0 (cf4109f) (2026-12)."
