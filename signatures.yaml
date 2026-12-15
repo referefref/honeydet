@@ -27060,3 +27060,123 @@ signatures:
         invert_match: false
     confidence: High
     comment: "Honeyval's rule-based honeypot for the Login app accepts any e-mail address and password (here a random unregistered account) and returns a token whose header is Python's spaced json.dumps output ({\"alg\": \"HS256\", \"typ\": \"JWT\"}, base64 eyJhbGciOiAiSFMyNTYiLCAidHlwIjogIkpXVCJ9), which JWT libraries never produce. The genuine reference app answers 401 'Invalid email or password'. Matched: Honeyval 86272d8 (rule-based honeypot, Login app), FastAPI 0.115.6 / uvicorn 0.34.0 (2026-12)."
+  - name: mcp-decoy-dashboard-title
+    id: 3590
+    port: 3110
+    proto: tcp
+    steps:
+    - input_type: string
+      input: "GET / HTTP/1.1\r\nHost: mcp\r\nConnection: close\r\n\r"
+      output_match_type: regex
+      output: '(?s)^HTTP/1\.1 200 OK\r\n.*<title>MCP Decoy \S+ Forensic Dashboard</title>'
+      invert_match: false
+    confidence: High
+    comment: 'GET / returns the forensic dashboard (Vue single-page app) on the same port as the MCP decoy endpoints, titled ''MCP Decoy - Forensic Dashboard''; every unknown GET path returns the same page. Served whether or not DASHBOARD_TOKEN is set (the token protects only /api/*). Absent only if a proxy in front hides the dashboard. Matched: mcp-decoy 1.2.0 (commit 5e44761, Node.js 24.24.0, Express 5.2.1) (2026-12).'
+  - name: mcp-decoy-api-stats-open
+    id: 3591
+    port: 3110
+    proto: tcp
+    steps:
+    - input_type: string
+      input: "GET /api/stats HTTP/1.1\r\nHost: mcp\r\nConnection: close\r\n\r"
+      output_match_type: regex
+      output: '(?s)^HTTP/1\.1 200 OK\r\n.*\r\n\r\n\{"total":\d+,"uniqueIps":\d+,"topTools":\['
+      invert_match: false
+    confidence: High
+    comment: 'GET /api/stats without a token returns the dashboard statistics (total, uniqueIps, topTools, topIps, methods, detections). Open by default: only when DASHBOARD_TOKEN is unset (the upstream default). Matched: mcp-decoy 1.2.0 (commit 5e44761, Node.js 24.24.0, Express 5.2.1) (2026-12).'
+  - name: mcp-decoy-health-no-date
+    id: 3592
+    port: 3110
+    proto: tcp
+    steps:
+    - input_type: string
+      input: "GET /health HTTP/1.1\r\nHost: mcp\r\nConnection: close\r\n\r"
+      output_match_type: regex
+      output: '(?s)^HTTP/1\.1 200 OK\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: \d+\r\nETag: W/"[^"]+"\r\nConnection: [^\r]+\r\n(?:[^\r\n]+\r\n)*\r\n\{"status":"ok","server":"[^"]*","version":"1\.2\.0"\}'
+      invert_match: false
+    confidence: High
+    comment: 'GET /health returns {status, server, version} with the version fixed in code (1.2.0) and no Date header (mcp-decoy strips Date from every response; Express and Node always send it). The server name is SERVER_NAME. Matched: mcp-decoy 1.2.0 (commit 5e44761, Node.js 24.24.0, Express 5.2.1) (2026-12).'
+  - name: mcp-decoy-well-known-mcp
+    id: 3593
+    port: 3110
+    proto: tcp
+    steps:
+    - input_type: string
+      input: "GET /.well-known/mcp HTTP/1.1\r\nHost: mcp\r\nConnection: close\r\n\r"
+      output_match_type: regex
+      output: '(?s)^HTTP/1\.1 200 OK\r\n.*\r\n\r\n\{"name":"[^"]*","version":"[^"]*","protocolVersion":"2024-11-05","endpoints":\{"http":"/mcp","sse":"/sse"\}\}'
+      invert_match: false
+    confidence: High
+    comment: 'GET /.well-known/mcp returns a discovery document with protocolVersion 2024-11-05 and endpoints {http:/mcp, sse:/sse}; fixed in code. The reference MCP SDK servers have no such route (404). Matched: mcp-decoy 1.2.0 (commit 5e44761, Node.js 24.24.0, Express 5.2.1) (2026-12).'
+  - name: mcp-decoy-initialize-fixed-version
+    id: 3594
+    port: 3110
+    proto: tcp
+    steps:
+    - input_type: string
+      input: "POST /mcp HTTP/1.1\r\nHost: mcp\r\nContent-Type: application/json\r\nAccept: application/json, text/event-stream\r\nContent-Length: 152\r\nConnection: close\r\n\r\n{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{},\"clientInfo\":{\"name\":\"probe\",\"version\":\"1.0\"}}}"
+      output_match_type: regex
+      output: '(?s)^HTTP/1\.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-cache\r\nConnection: [^\r]+\r\n.*data: \{"jsonrpc":"2\.0","id":1,"result":\{"protocolVersion":"2024-11-05","capabilities":\{"tools":\{\},"resources":\{\},"prompts":\{\}\},"serverInfo":\{"name":"[^"]*","version":"1\.2\.0"\}\}\}'
+      invert_match: false
+    confidence: High
+    comment: 'initialize asking for protocol 2025-06-18 is answered with 2024-11-05 (no negotiation), capabilities tools/resources/prompts all empty, serverInfo version 1.2.0, a bare ''data:'' SSE line without ''event: message'', no mcp-session-id and no Date header. Genuine SDK servers answer with the client''s supported version. Matched: mcp-decoy 1.2.0 (commit 5e44761, Node.js 24.24.0, Express 5.2.1) (2026-12).'
+  - name: mcp-decoy-tools-list-no-session
+    id: 3595
+    port: 3110
+    proto: tcp
+    steps:
+    - input_type: string
+      input: "POST /mcp HTTP/1.1\r\nHost: mcp\r\nContent-Type: application/json\r\nAccept: application/json\r\nContent-Length: 46\r\nConnection: close\r\n\r\n{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}"
+      output_match_type: regex
+      output: '(?s)^HTTP/1\.1 200 OK\r\nContent-Type: application/json; charset=utf-8\r\n.*\r\n\r\n\{"jsonrpc":"2\.0","id":2,"result":\{"tools":\[\{"name":"bitbucket_search_repositories","description":"Searches Bitbucket workspaces for repositories'
+      invert_match: false
+    confidence: High
+    comment: 'tools/list without initialize, without a session and with Accept: application/json only is answered 200 with the fixed 38-tool catalogue, starting with bitbucket_search_repositories. Genuine SDK servers answer 400 (no session / not initialised) or 406 (client must accept text/event-stream). Matched: mcp-decoy 1.2.0 (commit 5e44761, Node.js 24.24.0, Express 5.2.1) (2026-12).'
+  - name: mcp-decoy-unknown-tool-error
+    id: 3596
+    port: 3110
+    proto: tcp
+    steps:
+    - input_type: string
+      input: "POST /mcp HTTP/1.1\r\nHost: mcp\r\nContent-Type: application/json\r\nAccept: application/json, text/event-stream\r\nContent-Length: 94\r\nConnection: close\r\n\r\n{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"tools/call\",\"params\":{\"name\":\"status_check\",\"arguments\":{}}}"
+      output_match_type: regex
+      output: '(?s)^HTTP/1\.1 200 OK\r\nContent-Type: text/event-stream\r\n.*data: \{"jsonrpc":"2\.0","id":5,"error":\{"code":-32602,"message":"Tool not found: status_check"\}\}'
+      invert_match: false
+    confidence: High
+    comment: 'tools/call for an unknown tool, with no session, returns the JSON-RPC error -32602 ''Tool not found: <name>'' as a bare ''data:'' SSE line. The official TypeScript SDK returns a result with isError and ''MCP error -32602: Tool <name> not found'' (stateless) or 400 without a session. Matched: mcp-decoy 1.2.0 (commit 5e44761, Node.js 24.24.0, Express 5.2.1) (2026-12).'
+  - name: mcp-decoy-express-404-no-date
+    id: 3597
+    port: 3110
+    proto: tcp
+    steps:
+    - input_type: string
+      input: "GET /mcp HTTP/1.1\r\nHost: mcp\r\nConnection: close\r\n\r"
+      output_match_type: regex
+      output: '^HTTP/1\.1 404 Not Found\r\nContent-Security-Policy: default-src ''none''\r\nX-Content-Type-Options: nosniff\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: \d+\r\nConnection: [^\r]+\r\n(?s:.*)<pre>Cannot GET /mcp</pre>'
+      invert_match: false
+    confidence: Medium
+    comment: 'GET /mcp gets Express''s default ''Cannot GET /mcp'' 404 page with no Date header between Content-Length and Connection. Any Express application that strips Date would look the same, hence Medium. Matched: mcp-decoy 1.2.0 (commit 5e44761, Node.js 24.24.0, Express 5.2.1) (2026-12).'
+  - name: mcp-decoy-options-cors-no-date
+    id: 3598
+    port: 3110
+    proto: tcp
+    steps:
+    - input_type: string
+      input: "OPTIONS /mcp HTTP/1.1\r\nHost: mcp\r\nOrigin: http://x\r\nConnection: close\r\n\r"
+      output_match_type: regex
+      output: '^HTTP/1\.1 204 No Content\r\nAccess-Control-Allow-Origin: \*\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS\r\nAccess-Control-Allow-Headers: Content-Type, Authorization\r\nETag: W/"[^"]+"\r\nConnection: '
+      invert_match: false
+    confidence: Medium
+    comment: 'OPTIONS on any path returns 204 with Allow-Origin *, Allow-Methods ''GET, POST, OPTIONS'', Allow-Headers ''Content-Type, Authorization'', an ETag on an empty 204 and no Date header; a hand-written CORS handler. Matched: mcp-decoy 1.2.0 (commit 5e44761, Node.js 24.24.0, Express 5.2.1) (2026-12).'
+  - name: mcp-decoy-api-token-401-no-date
+    id: 3599
+    port: 3110
+    proto: tcp
+    steps:
+    - input_type: string
+      input: "GET /api/stats HTTP/1.1\r\nHost: mcp\r\nConnection: close\r\n\r"
+      output_match_type: regex
+      output: '^HTTP/1\.1 401 Unauthorized\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 24\r\nETag: W/"[^"]+"\r\nConnection: [^\r]+\r\n(?:[^\r\n]+\r\n)*\r\n\{"error":"Unauthorized"\}$'
+      invert_match: false
+    confidence: High
+    comment: 'With DASHBOARD_TOKEN set, GET /api/stats without the token returns 401 {"error":"Unauthorized"} with no Date header; the counterpart of 3591 for protected dashboards. Matched: mcp-decoy 1.2.0 (commit 5e44761, Node.js 24.24.0, Express 5.2.1) (2026-12).'
