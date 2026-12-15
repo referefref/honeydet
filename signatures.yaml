@@ -26412,3 +26412,75 @@ signatures:
         invert_match: true
     confidence: Medium
     comment: "LLMPot (momalab) Modbus/TCP emulator: a read request with transaction identifier 0xBEEF (outside the model's training data) gets a Modbus/TCP-shaped reply (protocol identifier 0) with a different transaction identifier (0x0030 in the lab); a Modbus/TCP server must copy the identifier into its reply. Medium: depends on the trained model. Matched: LLMPot 9568b5f with the published cv43/llmpot model b9abe0d (2026-12)."
+  - name: snare-serve-enrollment-realm
+    id: 3230
+    port: 8080
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "POST /api/devices HTTP/1.1\r\nHost: x\r\nContent-Length: 0\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.[01] 401 Unauthorized\r\n.*(?i:www-authenticate): Bearer realm="snare enrollment"\r\n.*\r\n\r\n\{"error":"invalid enrollment token"\}'
+        invert_match: false
+    confidence: High
+    comment: "The device-enrollment endpoint POST /api/devices answers a request without the operator's enrollment token with 401, 'WWW-Authenticate: Bearer realm=\"snare enrollment\"' and {\"error\":\"invalid enrollment token\"}. The realm names the product; no other service in the lab uses it. Matched: snare v0.8.1 (2026-12)."
+  - name: snare-serve-callback-pixel
+    id: 3231
+    port: 8080
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /c/7f3a9c2e5b8d4f6a1e0c9b7d2a4f6e8c HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: "(?s)^HTTP/1\\.[01] 200 OK\\r\\nCache-Control: no-store, max-age=0\\r\\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'\\r\\nContent-Type: image/gif\\r\\n.*\\r\\n\\r\\nGIF89a\\x01\\x00\\x01\\x00"
+        invert_match: false
+    confidence: High
+    comment: "Any path of the form /<letters-or-digits>/<8-80 token characters> is a canary callback: the receiver records it and returns a 1x1 GIF89a pixel (image/gif, Cache-Control no-store) under its fixed Content-Security-Policy, whether or not the token exists. Matched: snare v0.8.1 (2026-12)."
+  - name: snare-serve-k8s-decoy-on-plain-http
+    id: 3232
+    port: 8080
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /c/7f3a9c2e5b8d4f6a1e0c9b7d2a4f6e8c/version HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: "(?s)^HTTP/1\\.[01] 401 Unauthorized\\r\\n.*Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; form-action 'self'.*\\r\\n\\r\\n\\{\"kind\":\"Status\",\"apiVersion\":\"v1\",\"metadata\":\\{\\},\"status\":\"Failure\",\"message\":\"Unauthorized\",\"reason\":\"Unauthorized\",\"code\":401\\}"
+        invert_match: false
+    confidence: High
+    comment: "A Kubernetes-style path under a callback prefix (/<seg>/<token>/version, /api, /apis, /openapi) or a kubectl User-Agent gets the Kubernetes API server's 401 Status object, but over plain HTTP, below an arbitrary path prefix and with a browser Content-Security-Policy that kube-apiserver never sends (genuine k3s v1.37.0 serves only TLS on 6443). Matched: snare v0.8.1 (2026-12)."
+  - name: snare-serve-aws-sts-decoy
+    id: 3233
+    port: 8080
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /c/7f3a9c2e5b8d4f6a1e0c9b7d2a4f6e8c HTTP/1.1\r\nHost: x\r\nUser-Agent: aws-cli/2.15.0 Python/3.11.6 Linux/6.1 exe/x86_64.debian.12\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: "(?s)^HTTP/1\\.[01] 403 Forbidden\\r\\n.*Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'.*X-Amzn-Requestid: [0-9a-f-]{36}\\r\\n.*<ErrorResponse xmlns=\"https://sts\\.amazonaws\\.com/doc/2011-06-15/\">.*<Code>InvalidClientTokenId</Code>"
+        invert_match: false
+    confidence: High
+    comment: "An AWS client User-Agent (aws-cli, boto3, botocore, aws-sdk-*) or a SigV4 Authorization header on a callback path gets an STS InvalidClientTokenId error with an X-Amzn-Requestid, served over plain HTTP on a non-AWS path together with a browser Content-Security-Policy, X-Frame-Options and Referrer-Policy. Matched: snare v0.8.1 (2026-12)."
+  - name: snare-serve-scanner-basic-challenge
+    id: 3234
+    port: 8080
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /c/7f3a9c2e5b8d4f6a1e0c9b7d2a4f6e8c HTTP/1.1\r\nHost: x\r\nUser-Agent: TruffleHog\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: "(?s)^HTTP/1\\.[01] 401 Unauthorized\\r\\n.*Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'.*(?i:www-authenticate): Basic realm=\"Restricted\"\\r\\n.*\\r\\n\\r\\n401 Unauthorized"
+        invert_match: false
+    confidence: Medium
+    comment: "A request from a secret scanner (User-Agent starting 'TruffleHog') without credentials gets 'Basic realm=\"Restricted\"' and a bare '401 Unauthorized' body, while the same path answers other clients with a GIF; the challenge is chosen by User-Agent alone. Medium: needs the scanner User-Agent and relies on the shared security-header set. Matched: snare v0.8.1 (2026-12)."
+  - name: snare-serve-health-and-headers
+    id: 3235
+    port: 8080
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /health HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: "(?s)^HTTP/1\\.[01] 200 OK\\r\\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'\\r\\nContent-Type: application/json\\r\\nReferrer-Policy: no-referrer\\r\\nX-Content-Type-Options: nosniff\\r\\nX-Frame-Options: DENY\\r\\n.*\\r\\n\\r\\n\\{\"status\":\"ok\",\"ts\":\"20\\d\\d-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ\"\\}"
+        invert_match: false
+    confidence: Medium
+    comment: "GET /health returns {\"status\":\"ok\",\"ts\":\"<RFC 3339 UTC>\"} under the receiver's exact header set (this CSP string, Referrer-Policy no-referrer, nosniff, X-Frame-Options DENY, in Go's sorted order). Health endpoints of this shape are common, so the match rests on the header set; Medium. Matched: snare v0.8.1 (2026-12)."
