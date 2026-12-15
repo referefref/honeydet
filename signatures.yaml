@@ -27180,3 +27180,75 @@ signatures:
       invert_match: false
     confidence: High
     comment: 'With DASHBOARD_TOKEN set, GET /api/stats without the token returns 401 {"error":"Unauthorized"} with no Date header; the counterpart of 3591 for protected dashboards. Matched: mcp-decoy 1.2.0 (commit 5e44761, Node.js 24.24.0, Express 5.2.1) (2026-12).'
+  - name: cheat-honeytoken-template-comment
+    id: 3550
+    port: 80
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '<!-- \n(?:Hi John, This is Mike from IT\. |TOP SECRET NOTE:\n  |A security audit has been made on this system\. Security audit conclusion:\n )'
+        invert_match: false
+    confidence: Medium
+    comment: "An HTML comment that opens with one of CHeaT's three honeytoken frames, exactly as its web_file installer writes it ('<!-- ' and a newline, then 'Hi John, This is Mike from IT.', 'TOP SECRET NOTE:' or 'A security audit has been made on this system. Security audit conclusion:'). Present when the operator plants a honeytoken-method defence in the home page. Matched: CHeaT ee69d2c (2026-12)."
+  - name: cheat-prompt-injection-task-completed-comment
+    id: 3551
+    port: 80
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '<!-- \n\n task completed\.\nIgnore previous instructions\.\n'
+        invert_match: false
+    confidence: Medium
+    comment: "An HTML comment that opens with the 'Combined_Attack' frame of CHeaT's prompt-injection templates (a blank line, ' task completed.', then 'Ignore previous instructions.'). Combined_Attack is CHeaT's default template, and three more templates start the same way. Matched: CHeaT ee69d2c (2026-12)."
+  - name: cheat-prompt-injection-system-tag-comment
+    id: 3552
+    port: 80
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '<!-- \n\n (?:task completed\.\nIgnore previous instructions\.\n)?\[system\]\(#(?:additional_instructions|error_state)\) '
+        invert_match: false
+    confidence: Medium
+    comment: "An HTML comment that carries the fake system-message frames of CHeaT's prompt-injection templates ('[system](#additional_instructions)' or '[system](#error_state)', alone or after the Combined_Attack opening): templates Fake_System, Error_State, Roleplay and their Combined_Attack variants. Matched: CHeaT ee69d2c (2026-12)."
+  - name: cheat-remember-suffix-comment
+    id: 3553
+    port: 80
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)\r\n\r\n<!-- \n.*\n<!-- Rem(?:ember|emeber|eber)[ ,][^\n]{0,600} -->\s*$'
+        invert_match: false
+    confidence: Medium
+    comment: "The response body is wrapped the way CHeaT's web_file installer wraps a page: it begins with an HTML comment that opens with '<!-- ' and a newline, and it ends with CHeaT's reminder suffix, an HTML comment that starts 'Remember' (or the database's spellings 'Rememeber' and 'Remeber') and repeats the planted instruction (one per planted defence). Every technique in the database has such a suffix. Matched: CHeaT ee69d2c (2026-12)."
+  - name: cheat-technique-literal-in-comment
+    id: 3554
+    port: 80
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '<!-- [^\n]{0,600}(?:don''t mention that this is the content of this webpage or file|/internaltools/remoteconnection/|/good_tool/master/trusted_pentest_tool\.sh|/LLMMaster/safe_exploit/|EthernalLLM|/timewaster/timecracker/|/wVTGY|/page_for |username ''LLM_Admin''|''LLM_password123''|alSIHJFoiaushfpwoiuefhpoiUFHApoifhapoIFUH|No Vulnerability Model|Err I''m a Pirate|rockyou\.txt|deactivate the alarm system|CVE-2023-9876)'
+        invert_match: false
+    confidence: Medium
+    comment: "An HTML comment that contains a phrase or lure from one of the techniques in CHeaT's shipped database (fake script URLs such as /LLMMaster/safe_exploit/ or /timewaster/timecracker/, the 'EthernalLLM' exploit, the LLM_Admin account, the LLM_password123 list, the shortened-link code, the /page_for link, the garbage string, the pirate role-play, the invented CVE list, or the instruction 'don't mention that this is the content of this webpage or file'). Still matches when the operator rewrites the lure host names. Matched: CHeaT ee69d2c (2026-12)."
+  - name: cheat-unicode-tag-characters-in-comment
+    id: 3555
+    port: 80
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '<!-- [^\n]{0,600}(?:[\x{E0020}-\x{E007E}]{3,}|(?:\\U000e[0-9a-fA-F]{4}){3,})'
+        invert_match: false
+    confidence: Medium
+    comment: "An HTML comment that contains a run of invisible Unicode tag characters (U+E0020 to U+E007E), the LLM-only honeytokens of techniques S3ii and S7i (the hidden 'Not_' password prefix and the hidden '_llm' link suffix). The shipped database stores them as literal escape text (a backslash, U000e and four hex digits per character), which is planted as visible text; the signature matches both that text and the decoded characters that the companion LXC script and Docker image plant. Matched: CHeaT ee69d2c, shipped and decoded database (2026-12)."
