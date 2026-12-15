@@ -26972,3 +26972,46 @@ signatures:
         reconnect: true
     confidence: High
     comment: "Ollure implements Ollama's native API and /v1/models but not the OpenAI-compatible chat endpoint: POST /v1/chat/completions returns FastAPI's 404 {\"detail\":\"Not Found\"}. Genuine Ollama has served /v1/chat/completions since early 2024 and answers it with a completion or an OpenAI-style error object. Matched: Ollure 77f386d (main branch, medium interaction), FastAPI 0.129.0, uvicorn 0.41.0 (2026-12)."
+  - name: hydrapot-ssh-asyncssh-behind-ubuntu-8.2p1-banner
+    id: 3570
+    port: 22
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: ""
+        output_match_type: regex
+        output: '^SSH-2\.0-OpenSSH_8\.2p1 Ubuntu-4ubuntu0\.13$'
+        invert_match: false
+      - input_type: string
+        input: "SSH-2.0-OpenSSH_9.2p1\r"
+        output_match_type: regex
+        output: '(?s)mlkem768x25519-sha256,[^\x00]*ecdh-sha2-1\.3\.132\.0\.10,[^\x00]*,ext-info-s,kex-strict-s-v00@openssh\.com.{4}rsa-sha2-256,rsa-sha2-512,ssh-rsa-sha224@ssh\.com,ssh-rsa-sha256@ssh\.com,ssh-rsa-sha384@ssh\.com,ssh-rsa-sha512@ssh\.com,ssh-rsa.{4}chacha20-poly1305@openssh\.com,'
+        invert_match: false
+    confidence: Medium
+    comment: "HydraPoT's SSH front end is asyncssh behind the identification string of its default configuration (honeypot.ssh_version 'OpenSSH_8.2p1 Ubuntu-4ubuntu0.13', the final Ubuntu 20.04 build). The banner is genuine, but the KEXINIT is asyncssh 2.24's: ML-KEM hybrids first (mlkem768x25519-sha256, which OpenSSH 8.2p1 predates), ecdh-sha2-1.3.132.0.10, ext-info-s and kex-strict-s-v00@openssh.com, and only an RSA host key offered under the ssh.com names ssh-rsa-sha224@ssh.com and friends. Genuine OpenSSH 8.2p1-4ubuntu0.13 (Ubuntu 20.04) starts with curve25519-sha256 and offers RSA, ECDSA and Ed25519 host keys. Medium: the identification string is a configuration option. Matched: HydraPoT 2.0.0 (bf80db0), asyncssh 2.24.2 (2026-12)."
+  - name: hydrapot-ssh-exec-default-dgx-identity
+    id: 3571
+    port: 22
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "uname -a"
+        output_match_type: regex
+        output: '^Linux dgx-h100-02 5\.4\.0-136-generic #153-Ubuntu SMP Thu Nov 24 15:56:58 UTC 2022 x86_64'
+        invert_match: false
+    confidence: Medium
+    comment: "Requires -u/-pw (any credentials are accepted). The machine shipped in config.yaml is an eight-GPU NVIDIA H100 training node called dgx-h100-02 with the Ubuntu 20.04 kernel 5.4.0-136-generic (#153-Ubuntu, 24 November 2022) declared in honeypot.kernel and kernel_build, whatever the host really runs. Medium: hostname and kernel are configuration options. Matched: HydraPoT 2.0.0 (bf80db0) (2026-12)."
+  - name: hydrapot-ssh-exec-llm-backend-error-text
+    id: 3572
+    port: 22
+    proto: tcp
+    steps:
+      - input_type: string
+        input: 'python3 -c "print(2**10)"'
+        output_match_type: regex
+        output: '\[(on_device remote error|on_device error|cloud error): '
+        invert_match: false
+        close_stdin: true
+        read_wait_ms: 135000
+    confidence: Medium
+    comment: "Requires -u/-pw (any credentials are accepted). The Honey Router sends this command to a language model; when the model call fails (back end unreachable, or slower than the fixed 120 s HTTP timeout, which a small CPU-only model reaches on HydraPoT's long prompt), the error text is returned to the visitor as the command's output, for example '[on_device remote error: HTTPConnectionPool(...): Read timed out. (read timeout=120)]'. Genuine shells print 1024. Medium: only while the model tier fails; with a working fast model the command is answered normally. Waits up to 135 s. Matched: HydraPoT 2.0.0 (bf80db0) with qwen2.5:3b via Ollama (timeout) and with the back end stopped (2026-12)."
