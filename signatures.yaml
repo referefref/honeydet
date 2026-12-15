@@ -26858,3 +26858,117 @@ signatures:
         max_response_ms: 3000
     confidence: Medium
     comment: "A word-list path under /maze/ returns 200 at once and, with proxy buffering off and HTTP/1.1 to the upstream, the page arrives as 50-byte chunks, the first starting with a blank line before <!DOCTYPE html>. About one request in twenty is redirected instead (redirect_rate 5). Depends on the /maze/ prefix (configurable). Matched: nepenthes-py 6efd7b0 (2026-03) behind nginx 1.22 (2026-12)."
+  - name: ollure-root-then-fastapi-404
+    id: 3560
+    port: 11434
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\n.*\r\n\r\nOllama is running$'
+        invert_match: false
+      - input_type: string
+        input: "GET /hd-{{rand}} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 404 Not Found\r\n.*\r\ncontent-type: application/json\r\n.*\r\n\r\n\{"detail":"Not Found"\}$'
+        invert_match: false
+        reconnect: true
+    confidence: High
+    comment: "The root page answers 'Ollama is running', but an unknown path returns FastAPI's 404 JSON {\"detail\":\"Not Found\"} with lower-case header names (uvicorn). Genuine Ollama (Go net/http with Gin; 0.40.21 tested) answers unknown paths with the text '404 page not found' (text/plain) and canonical header names. Matched: Ollure 77f386d (main branch, medium interaction), FastAPI 0.129.0, uvicorn 0.41.0 (2026-12)."
+  - name: ollure-head-root-405
+    id: 3561
+    port: 11434
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\n.*\r\n\r\nOllama is running$'
+        invert_match: false
+      - input_type: string
+        input: "HEAD / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 405 Method Not Allowed\r\n.*\r\nallow: GET\r\n'
+        invert_match: false
+        reconnect: true
+    confidence: High
+    comment: "HEAD / returns 405 Method Not Allowed with 'allow: GET', because the root route is registered for GET only, while GET / answers 'Ollama is running'. Genuine Ollama registers HEAD / as well and answers 200 OK (0.40.21 tested; monitoring tools and some scanners use HEAD to check the service). Matched: Ollure 77f386d (main branch, medium interaction), FastAPI 0.129.0, uvicorn 0.41.0 (2026-12)."
+  - name: ollure-generate-get-405-json
+    id: 3562
+    port: 11434
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /api/generate HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 405 Method Not Allowed\r\n.*\r\nallow: POST\r\n.*\r\n\r\n\{"detail":"Method Not Allowed"\}$'
+        invert_match: false
+    confidence: High
+    comment: "GET /api/generate returns FastAPI's 405 JSON {\"detail\":\"Method Not Allowed\"} with 'allow: POST'. Genuine Ollama returns Gin's text '405 method not allowed' (text/plain) with 'Allow: POST'. Matched: Ollure 77f386d (main branch, medium interaction), FastAPI 0.129.0, uvicorn 0.41.0 (2026-12)."
+  - name: ollure-version-lowercase-headers
+    id: 3563
+    port: 11434
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /api/version HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\ndate: [^\r]+\r\ncontent-type: application/json; charset=utf-8\r\ncontent-length: [0-9]+\r\n(?:Connection: close\r\n)?\r\n\{"version":"[0-9.]+"\}$'
+        invert_match: false
+    confidence: High
+    comment: "/api/version answers with lower-case header names in uvicorn's order (date, content-type, content-length); the version is the hard-coded 0.18.0. Genuine Ollama (Go net/http) sends canonical names (Content-Type, Date, Content-Length) in its own order. Holds for any version string. Matched: Ollure 77f386d (main branch, medium interaction), FastAPI 0.129.0, uvicorn 0.41.0 (2026-12)."
+  - name: ollure-tags-modified-at-millis
+    id: 3564
+    port: 11434
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /api/tags HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\n.*\r\n\r\n\{"models":\[.*"modified_at":"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}000Z"'
+        invert_match: false
+    confidence: High
+    comment: "/api/tags gives each configured model a random modified_at in whole milliseconds, written by Python as six fractional digits ending in 000 with a Z suffix (for example 2026-10-23T19:07:38.393000Z). Genuine Ollama writes Go RFC 3339 times with up to nine digits and trailing zeros removed, or a numeric offset, so a fraction ending in 000 never appears. Holds for any MODEL_LIST. Matched: Ollure 77f386d (main branch, medium interaction), FastAPI 0.129.0, uvicorn 0.41.0 (2026-12)."
+  - name: ollure-tags-default-model-digest
+    id: 3565
+    port: 11434
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /api/tags HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\n.*"name":"llama3\.1:70b".*"size":42580246560,"digest":"2891b6dd325db44a216cf8a88be3eb062b51593ced61fb21f9a9ba0e0aeef0f0"'
+        invert_match: false
+    confidence: Medium
+    comment: "The default model list (MODEL_LIST in .env: qwen3.6:35b, llama3.1:70b, mistral:7b) reports llama3.1:70b with an estimated size of 42580246560 bytes and a digest that is the SHA-256 of the model name itself, not of a manifest. Genuine Ollama reports the manifest digest and real size of each pulled model. Medium: depends on the default model list. Matched: Ollure 77f386d (main branch, medium interaction), FastAPI 0.129.0, uvicorn 0.41.0 (2026-12)."
+  - name: ollure-generate-fixed-context
+    id: 3566
+    port: 11434
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "POST /api/generate HTTP/1.1\r\nHost: x\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: 63\r\n\r\n{\"model\":\"llama3.1:70b\",\"prompt\":\"What is 2+2?\",\"stream\":false}\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\n.*"done":true,"done_reason":"stop","context":\[128006,882,128007,271,6151,128009,128006,78191,.*"prompt_eval_count":11,'
+        invert_match: false
+    confidence: Medium
+    comment: "A non-streaming /api/generate for the default running model answers after about three seconds with the same context token list for every prompt (the Llama 3 tokens of the exchange 'hi' / 'Hello! How are you today? ...') and prompt_eval_count 11. Genuine Ollama returns the tokens of the actual prompt and reply, and a prompt count that grows with the prompt. Medium: needs llama3.1:70b in the model list (default .env). Matched: Ollure 77f386d (main branch, medium interaction), FastAPI 0.129.0, uvicorn 0.41.0 (2026-12)."
+  - name: ollure-openai-chat-not-found
+    id: 3567
+    port: 11434
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\n.*\r\n\r\nOllama is running$'
+        invert_match: false
+      - input_type: string
+        input: "POST /v1/chat/completions HTTP/1.1\r\nHost: x\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: 68\r\n\r\n{\"model\":\"llama3.1:70b\",\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}]}\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 404 Not Found\r\n.*\r\n\r\n\{"detail":"Not Found"\}$'
+        invert_match: false
+        reconnect: true
+    confidence: High
+    comment: "Ollure implements Ollama's native API and /v1/models but not the OpenAI-compatible chat endpoint: POST /v1/chat/completions returns FastAPI's 404 {\"detail\":\"Not Found\"}. Genuine Ollama has served /v1/chat/completions since early 2024 and answers it with a completion or an OpenAI-style error object. Matched: Ollure 77f386d (main branch, medium interaction), FastAPI 0.129.0, uvicorn 0.41.0 (2026-12)."
