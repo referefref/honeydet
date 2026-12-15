@@ -26278,3 +26278,64 @@ signatures:
         invert_match: false
     confidence: High
     comment: "The Docker Engine API decoy reports BuildTime 2026-03-12T10:44:07 whatever version it is set to claim (24.0.7 by default, a release built in October 2023) together with GoVersion go1.21.9 and kernel 5.15.0-113-generic. A genuine engine reports its own build time. Fixed in the code. Matched: wisp v0.1.0 (2026-12)."
+  - name: home-network-honeypot-arm-uname-x86-arch
+    id: 3200
+    port: 2222
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "uname -m; arch"
+        output_match_type: regex
+        output: 'aarch64\r?\n[^\n]*/usr/bin/arch: cannot execute binary file: Exec format error'
+        invert_match: false
+    confidence: High
+    comment: "Authenticated SSH (-username/-password; the Cowrie overlay accepts root, and any user, with any password). The overlay answers uname from its static table as a Raspberry Pi 5 (aarch64), while arch, which the overlay does not intercept, is left to Cowrie, whose file system has /usr/bin/arch but no handler, so it reports an executable format error. A genuine host prints the same architecture twice; stock Cowrie reports x86_64. Static tier, so the result is the same with or without a model. Matched: home-network-honeypot 96dd5cc on Cowrie 3.1.12, no model and qwen2.5:3b on Ollama (2026-12)."
+  - name: home-network-honeypot-root-dotfiles-4096
+    id: 3201
+    port: 2222
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "ls -la /root"
+        output_match_type: regex
+        output: '-rw-r--r-- 2 root root 4096 \w{3} +\d+ +\d{4} \.bashrc\r?\n-rw-r--r-- 2 root root 4096 \w{3} +\d+ +\d{4} \.profile'
+        invert_match: false
+    confidence: High
+    comment: "Authenticated SSH (-username/-password). The overlay's stateful shell tier returns a fixed listing of /root in which the regular files .bashrc and .profile have two hard links and a size of exactly 4096 bytes, the values of a directory entry; on a genuine Debian system they are single-link files of a few hundred to a few thousand bytes. Static tier, independent of the model. Matched: home-network-honeypot 96dd5cc on Cowrie 3.1.12, no model and qwen2.5:3b on Ollama (2026-12)."
+  - name: home-network-honeypot-ip-addr-eth0-fixed
+    id: 3202
+    port: 2222
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "ip addr show eth0"
+        output_match_type: regex
+        output: '1: lo: <LOOPBACK[\s\S]*link/ether b8:27:eb:12:34:56 [\s\S]*inet 10\.1\.10\.20/24'
+        invert_match: false
+    confidence: High
+    comment: "Authenticated SSH (-username/-password). 'ip addr show eth0' returns the overlay's fixed two-interface listing: the loopback interface (which a genuine ip prints only when no interface is named) and eth0 with the sequential placeholder MAC b8:27:eb:12:34:56 and the address 10.1.10.20/24, whatever address the client actually connected to. Static tier, independent of the model; changing it needs an edit to node_runtime.py. Matched: home-network-honeypot 96dd5cc on Cowrie 3.1.12, no model and qwen2.5:3b on Ollama (2026-12)."
+  - name: home-network-honeypot-decoy-web-config
+    id: 3203
+    port: 2222
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "cat /var/www/html/config.php"
+        output_match_type: regex
+        output: "define\\('DB_PASSWORD', 'FAU_cyber_db_[a-z]+_\\d+!'\\);[\\s\\S]*define\\('DB_NAME', 'sensor_data_metrics'\\)"
+        invert_match: false
+    confidence: Medium
+    comment: "Authenticated SSH (-username/-password). The bait web configuration in the overlay's static table (telemetry_cache.py) carries a database password and name from the hackathon the overlay was written for (database sensor_data_metrics). A configurable lure, hence Medium: an operator who edits the bait files removes it. Matched: home-network-honeypot 96dd5cc on Cowrie 3.1.12, no model and qwen2.5:3b on Ollama (2026-12)."
+  - name: home-network-honeypot-pipe-stdin-ignored
+    id: 3204
+    port: 2222
+    proto: tcp
+    steps:
+      - input_type: string
+        read_wait_ms: 120000
+        input: "echo abc | wc -c"
+        output_match_type: regex
+        output: '\A\s*(0|bash: wc: command not found)\s*\z'
+        invert_match: false
+    confidence: Medium
+    comment: "Authenticated SSH (-username/-password). Commands the overlay intercepts (wc, grep, head, cat and others) ignore data piped into them: Cowrie hands the pipe to the overlay's handler, which reads only its arguments. Without a reachable model the handler falls back to 'bash: wc: command not found'; with a model the answer comes from the model, which in the lab said 0 (a genuine shell prints 4). Medium because a model's answer can vary. Matched: home-network-honeypot 96dd5cc on Cowrie 3.1.12, no model ('bash: wc: command not found') and qwen2.5:3b on Ollama ('0') (2026-12)."
