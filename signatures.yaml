@@ -26754,3 +26754,107 @@ signatures:
         invert_match: false
     confidence: Medium
     comment: "Pages rewritten by quixotic --embed-linkmaze carry an extra link as the very first child of <body>: an anchor whose target is <linkmaze-path>/<4 to 15 random letters and digits>.html and whose text is the same random string. Served here to an AI crawler user agent, as in the author's user-agent map recipe; which agents get the copy depends on the operator's web server rules, hence Medium. Matched: Quixotic 0.13 served by nginx 1.22 (2026-12)."
+  - name: nepenthes-py-stats-endpoint
+    id: 3280
+    port: 8893
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /stats HTTP/1.1\r\nHost: x\r\nUser-Agent: Mozilla/5.0\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: \d+\r\nDate: [^\r\n]+\r\nServer: Python/[0-9.]+ aiohttp/[0-9.]+\r\n.*\r\n\r\n\{"hits": \d+, "addresses": \d+, "agents": \d+, .*"unsent_bytes_percent": .*"memory_usage": 0\}$'
+        invert_match: false
+        max_response_ms: 3000
+    confidence: High
+    comment: "nepenthes-py on its own port (8893 by default) answers /stats at once with its rolling statistics as JSON (hits, addresses, agents, unsent_bytes_percent, hits_total and a memory_usage field that is always 0) from an aiohttp server. The shipped configuration listens on all interfaces. Matched: nepenthes-py 6efd7b0 (2026-03) with aiohttp 3.14.5 (2026-12)."
+  - name: nepenthes-py-stats-any-silo
+    id: 3281
+    port: 8893
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /stats/silo/hd{{rand}} HTTP/1.1\r\nHost: x\r\nUser-Agent: Mozilla/5.0\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\nContent-Type: application/json; charset=utf-8\r\n.*Server: Python/[0-9.]+ aiohttp/[0-9.]+\r\n.*\r\n\r\n\{"hits": 0, "addresses": 0, "agents": 0, "bytes_sent": 0, "bytes_generated": 0, .*"hits_total": \d+, .*"memory_usage": 0\}$'
+        invert_match: false
+        max_response_ms: 3000
+    confidence: High
+    comment: "Per-silo statistics accept any silo name: /stats/silo/<random> returns 200 with an all-zero overview plus the instance-wide totals (hits_total and similar) instead of a 404. Matched: nepenthes-py 6efd7b0 (2026-03) with aiohttp 3.14.5 (2026-12)."
+  - name: nepenthes-py-direct-drip-first-chunk
+    id: 3282
+    port: 8893
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /garden HTTP/1.1\r\nHost: x\r\nUser-Agent: Mozilla/5.0\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nTransfer-Encoding: chunked\r\nDate: [^\r\n]+\r\nServer: Python/[0-9.]+ aiohttp/[0-9.]+\r\nConnection: close\r\n\r\n32\r\n\n<!DOCTYPE html>\n<html lang="en">\n<head>\n    <meta'
+        invert_match: false
+        max_response_ms: 3000
+    confidence: High
+    comment: "A word-list path is answered 200 at once and the generated page is then drip-fed in 50-byte chunks (0x32), the first one starting with the blank line left by the default template's front matter. About one request in twenty is instead redirected after a delay (redirect_rate 5 in the shipped configuration), so a single miss is not conclusive. Matched: nepenthes-py 6efd7b0 (2026-03) with aiohttp 3.14.5 (2026-12)."
+  - name: nepenthes-py-http10-chunked-header
+    id: 3283
+    port: 8893
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /garden HTTP/1.0\r\nHost: x\r\nUser-Agent: Mozilla/5.0\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.0 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nTransfer-Encoding: chunked\r\nDate: [^\r\n]+\r\nServer: Python/[0-9.]+ aiohttp/[0-9.]+\r\n\r\n\n?<!DOCTYPE html>'
+        invert_match: false
+        max_response_ms: 3000
+    confidence: High
+    comment: "To an HTTP/1.0 request the tarpit still declares Transfer-Encoding: chunked but sends the page unframed (HTTP/1.0 has no chunked coding), because the header is set by hand. About one request in twenty is redirected instead (redirect_rate 5). Matched: nepenthes-py 6efd7b0 (2026-03) with aiohttp 3.14.5 (2026-12)."
+  - name: nepenthes-py-direct-bogon-delay
+    id: 3284
+    port: 8893
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /hd{{rand}} HTTP/1.1\r\nHost: x\r\nUser-Agent: Mozilla/5.0\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '^HTTP/1\.1 404 Not Found\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: 9\r\nDate: [^\r\n]+\r\nServer: Python/[0-9.]+ aiohttp/[0-9.]+\r\nConnection: close\r\n\r\nNot Found$'
+        invert_match: false
+        min_response_ms: 4000
+    confidence: High
+    comment: "A path segment that is not in the silo's word list trips the bogon filter: the answer is held back for 5 to 30 seconds (header_wait_min/max) and is then a plain 'Not Found' (9 bytes), where aiohttp's own 404 reads '404: Not Found' and comes at once. Run with -timeout 35. Matched: nepenthes-py 6efd7b0 (2026-03) with aiohttp 3.14.5 (2026-12)."
+  - name: nepenthes-py-direct-head-delay
+    id: 3285
+    port: 8893
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "HEAD /garden HTTP/1.1\r\nHost: x\r\nUser-Agent: Mozilla/5.0\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '^HTTP/1\.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nDate: [^\r\n]+\r\nServer: Python/[0-9.]+ aiohttp/[0-9.]+\r\nConnection: close$'
+        invert_match: false
+        min_response_ms: 4000
+    confidence: High
+    comment: "HEAD for any path is answered 200 text/html with no Content-Length, but only after a 5 to 30 second header delay. Run with -timeout 35. Matched: nepenthes-py 6efd7b0 (2026-03) with aiohttp 3.14.5 (2026-12)."
+  - name: nepenthes-py-maze-bogon-delay
+    id: 3286
+    port: 80
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /maze/hd{{rand}} HTTP/1.1\r\nHost: x\r\nUser-Agent: Mozilla/5.0\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.[01] 404 Not Found\r\n.*[Cc]ontent-[Tt]ype: text/plain; charset=utf-8\r\n[Cc]ontent-[Ll]ength: 9\r\n.*\r\n\r\nNot Found$'
+        invert_match: false
+        min_response_ms: 4000
+    confidence: Medium
+    comment: "Behind a reverse proxy that passes /maze/ to the tarpit (the README's example prefix), a non-word path gets a text/plain 'Not Found' of 9 bytes after a 5 to 30 second delay, where the site's own server answers a missing page at once. Depends on the /maze/ prefix (configurable). Run with -timeout 35. Matched: nepenthes-py 6efd7b0 (2026-03) behind nginx 1.22 (2026-12)."
+  - name: nepenthes-py-maze-drip-first-chunk
+    id: 3287
+    port: 80
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /maze/garden HTTP/1.1\r\nHost: x\r\nUser-Agent: Mozilla/5.0\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\n.*Content-Type: text/html; charset=utf-8\r\n.*Transfer-Encoding: chunked\r\n.*\r\n\r\n32\r\n\n<!DOCTYPE html>\n<html lang="en">'
+        invert_match: false
+        max_response_ms: 3000
+    confidence: Medium
+    comment: "A word-list path under /maze/ returns 200 at once and, with proxy buffering off and HTTP/1.1 to the upstream, the page arrives as 50-byte chunks, the first starting with a blank line before <!DOCTYPE html>. About one request in twenty is redirected instead (redirect_rate 5). Depends on the /maze/ prefix (configurable). Matched: nepenthes-py 6efd7b0 (2026-03) behind nginx 1.22 (2026-12)."
