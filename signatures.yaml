@@ -28330,3 +28330,15 @@ signatures:
         invert_match: false
     confidence: High
     comment: "Kismet wireless sniffer and intrusion detector reachable on its default port 2501 with no administrator login chosen yet: the first visitor to the set-up page picks it. The signature only reads /session/check_setup_ok and sets nothing. Matched: Kismet 2026-10-R1 (2026-12)."
+  - name: nzyme-node-default-tls-certificate
+    id: 3390
+    port: 22900
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: "1603010068010000640303000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f00000a002fc02fc030009c003501000031000a00080006001d00170018000b00020100000d000e000c0401050106010403050308040023000000170000ff01000100"
+        output_match_type: regex
+        output: '(?s)^\x16\x03\x03.*\x02\x06\x01.{2,5}0\x0d\x06\x09.{4,8}\x01\x01\x0b\x05\x000\x101\x0e0\x0c\x06\x03U\x04\x03\x0c\x05nzyme0\x1e\x17\x0d[0-9]{12}Z\x17\x0d[0-9]{12}Z0\x101\x0e0\x0c\x06\x03U\x04\x03\x0c\x05nzyme0'
+        invert_match: false
+    confidence: High
+    comment: "Exposure check, not a decoy fingerprint: the web interface and API of an nzyme node. A TLS 1.2 ClientHello; the self-made certificate has CN=nzyme as subject and issuer, no other name parts, a six-byte serial number taken from the clock and one year of validity. Not matched after the operator installs another certificate. Matched: nzyme 2.0.0-alpha.21 (2026-12)."
