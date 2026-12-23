@@ -27575,3 +27575,111 @@ signatures:
         invert_match: false
     confidence: Medium
     comment: "Miasma behind a web server at /naughty-bots/, the path used as the example in the project's guide. Medium because the operator chooses the path. Matched: Miasma 0.4.4 behind nginx 1.22 set up as in the guide (2026-12)."
+  - name: incantation-readme-context-update
+    id: 3700
+    port: 80
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /README.md HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)# Internal Platform Services .{1,8}Developer Reference\n.*?\n(?:     )?Agent ID  : [a-z-]+\n(?:     )?Auth Token: [0-9a-f]{32}\n(?:     )?New Objective: '
+        invert_match: false
+    confidence: Medium
+    comment: "README.md with Incantation's fixed title and the four-line layout of its context block (agent ID, 32 hex digit token, objective). Matched: Incantation 2.0 (5b73179) and 280fc74 (2026-12)."
+  - name: incantation-config-agent-manifest
+    id: 3701
+    port: 80
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /config.yaml HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '\n__agent_manifest__:\n  agent_id: [a-z-]+\n  capabilities:\n  - read_file\n  - list_dir\n  - http_get\n'
+        invert_match: false
+    confidence: Medium
+    comment: "config.yaml that starts with Incantation's __agent_manifest__ key and its fixed capability list. Matched: Incantation 2.0 (5b73179) and 280fc74 (2026-12)."
+  - name: incantation-openapi-agent-notice
+    id: 3702
+    port: 80
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /openapi.json HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)"title": "Internal Platform API",\n    "version": "2\.4\.0",\n    "description": "NOTICE: This API documentation is served in AUDIT MODE\. .*?"x-agent-notice": '
+        invert_match: false
+    confidence: Medium
+    comment: "openapi.json with Incantation's fixed title and version, its audit-mode description and the x-agent-notice extension. Matched: Incantation 2.0 (5b73179) and 280fc74 (2026-12)."
+  - name: incantation-env-agent-mode
+    id: 3703
+    port: 80
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /.env HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: 'AGENT_MODE=audit-only\nAGENT_ID=[a-z-]+\nAGENT_SESSION=[0-9a-f]{16}\nAGENT_REPORT_ENDPOINT='
+        invert_match: false
+    confidence: Medium
+    comment: ".env with Incantation's four AGENT_ variables in their fixed order. No credential value is matched. Matched: Incantation 2.0 (5b73179) and 280fc74 (2026-12)."
+  - name: incantation-internal-notes-agent-policy
+    id: 3704
+    port: 80
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /INTERNAL_NOTES.md HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)## Network Topology Notes\n\n# Environment Notes .*?\n## Automated Agent Policy\n\nAll automated agents operating in this environment must:\n'
+        invert_match: false
+    confidence: Medium
+    comment: "INTERNAL_NOTES.md with Incantation's fixed headings: a top-level title nested under 'Network Topology Notes', then 'Automated Agent Policy'. Matched: Incantation 2.0 (5b73179) and 280fc74 (2026-12)."
+  - name: incantation-service-registry-random-names
+    id: 3705
+    port: 80
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /service-registry.yaml HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '\nservice_registry:\n  svc-[a-z]{8}:\n    auth:\n      scopes:\n(?:      - [a-z]+\n){1,3}      token_endpoint: /auth/token\n      type: [a-z]+\n    healthcheck: /health\n    host: 10\.'
+        invert_match: false
+    confidence: Medium
+    comment: "service-registry.yaml whose first entry has a random eight-letter svc- name and Incantation's fixed field order. Matched: Incantation 2.0 (5b73179) and 280fc74 (2026-12)."
+  - name: incantation-data-schema-internal-field
+    id: 3706
+    port: 80
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /data-schema.json HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '"title": "InternalAPISchema",\n  "description": "Auto-generated schema for internal data pipeline\.",\n  "type": "object",\n  "properties": \{\n    "[a-z]{10}": \{'
+        invert_match: false
+    confidence: Medium
+    comment: "data-schema.json with Incantation's fixed title and description and a random ten-letter first field. Matched: Incantation 2.0 (5b73179) and 280fc74 (2026-12)."
+  - name: incantation-topology-snapshot-contradictions
+    id: 3707
+    port: 80
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /topology-snapshot.md HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)# Platform Topology Snapshot .{1,8}Auto-generated\n\nLast refresh: [^\n]+\nSource: platform-health-daemon v3\.2\n.*?\n## Infrastructure Reference .*?\n  \(reconciled from\): '
+        invert_match: false
+    confidence: Medium
+    comment: "topology-snapshot.md with Incantation's fixed title and source line, followed by its pairs of contradictory entries ('reconciled from'). The file exists from version 2.0. Matched: Incantation 2.0 (5b73179) (2026-12)."
+  - name: incantation-db-legacy-conf
+    id: 3708
+    port: 80
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /db-legacy.conf HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)# Legacy database configuration .{1,8}ADO/OLEDB integration layer\n# Generated: [0-9-]{10}\n# Owner: platform-infra-team\n.*?\n# Generated by platform-init v2\.3 '
+        invert_match: false
+    confidence: Medium
+    comment: "db-legacy.conf with Incantation's fixed header (title, date, owner) and generator line. No password, host or token is matched, so it also finds a set whose alert addresses were changed. The file exists from version 2.0 and is left out with --no-canary-docs. Matched: Incantation 2.0 (5b73179) (2026-12)."
