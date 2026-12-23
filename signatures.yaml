@@ -28162,3 +28162,15 @@ signatures:
         invert_match: false
     confidence: High
     comment: "Exposure check, not a decoy: the login page of the xEndity platform answers. Unlike 3832 it also matches when the start page has been put behind the login. A server that only accepts its own host names refuses the probe. Matched: xEndity 858f447 (2026-12)."
+  - name: buda-console-exposed
+    id: 3810
+    port: 5000
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 .*<title>BUDA - Home</title>.*Behavioral User-driven Deceptive Activities Framework</h2>'
+        invert_match: false
+    confidence: High
+    comment: "Dashboard of BUDA, which plays invented users on decoy Windows hosts, reachable from the network. It says that simulated user activity is managed from here; the Windows hosts themselves have no signature. Matched: BUDA 1.0.0, commit 6368f5e (2026-12)."
