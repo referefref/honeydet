@@ -27252,3 +27252,99 @@ signatures:
         invert_match: false
     confidence: Medium
     comment: "An HTML comment that contains a run of invisible Unicode tag characters (U+E0020 to U+E007E), the LLM-only honeytokens of techniques S3ii and S7i (the hidden 'Not_' password prefix and the hidden '_llm' link suffix). The shipped database stores them as literal escape text (a backslash, U000e and four hex digits per character), which is planted as visible text; the signature matches both that text and the decoded characters that the companion LXC script and Docker image plant. Matched: CHeaT ee69d2c, shipped and decoded database (2026-12)."
+  - name: imdspoof-version-list-missing-newlines
+    id: 3620
+    port: 54321
+    proto: tcp
+    steps:
+    - input_type: string
+      input: "GET / HTTP/1.1\r\nHost: 169.254.169.254\r\nConnection: close\r\n\r"
+      output_match_type: regex
+      output: (?s)^HTTP/1\.1 200 OK\r\n.*\r\n\r\n1\.0\n2007-01-192007-03-01\n.*\n2016-04-192016-06-30\n
+      invert_match: false
+    confidence: High
+    comment: 'The list of metadata versions at / is a fixed text in which several dates run together (2007-01-192007-03-01, 2016-04-192016-06-30). The other versions are on lines of their own, so line breaks are plainly missing. Only reachable from another host when port 54321 is exposed (the upstream build listens on every interface). Matched: IMDSpoof ac0c2c8 (Go 1.27.3) (2026-12).'
+  - name: imdspoof-credentials-message-field
+    id: 3621
+    port: 54321
+    proto: tcp
+    steps:
+    - input_type: string
+      input: "GET /latest/meta-data/iam/security-credentials/ec2-admin HTTP/1.1\r\nHost: 169.254.169.254\r\nConnection: close\r\n\r"
+      output_match_type: regex
+      output: '(?s)^HTTP/1\.1 200 OK\r\n.*\r\n\r\n\{\n    "Code": "Success",\n    "Message": "The request was successfully processed\.",\n    "LastUpdated": "'
+      invert_match: false
+    confidence: High
+    comment: 'The role credentials document has a Message field (The request was successfully processed.) between Code and LastUpdated and is indented by four spaces. The document in the AWS documentation and in the AWS amazon-ec2-metadata-mock has no Message field and other spacing. Independent of the key values the operator sets. Only reachable from another host when port 54321 is exposed (the upstream build listens on every interface). Matched: IMDSpoof ac0c2c8 (Go 1.27.3) (2026-12).'
+  - name: imdspoof-placeholder-honeytoken
+    id: 3622
+    port: 54321
+    proto: tcp
+    steps:
+    - input_type: string
+      input: "GET /latest/meta-data/iam/security-credentials/ec2-admin HTTP/1.1\r\nHost: 169.254.169.254\r\nConnection: close\r\n\r"
+      output_match_type: regex
+      output: '(?s)^HTTP/1\.1 200 OK\r\n.*"AccessKeyId": "(?:Insert)?HoneyToken",\n\s+"SecretAccessKey": "(?:Insert)?HoneyToken"'
+      invert_match: false
+    confidence: High
+    comment: 'The access key fields still hold the placeholder HoneyToken from the source file, that is, the operator has not set any key values. Only reachable from another host when port 54321 is exposed (the upstream build listens on every interface). Matched: IMDSpoof ac0c2c8 (Go 1.27.3) (2026-12).'
+  - name: imdspoof-default-session-token
+    id: 3623
+    port: 54321
+    proto: tcp
+    steps:
+    - input_type: string
+      input: "GET /latest/meta-data/iam/security-credentials/ec2-admin HTTP/1.1\r\nHost: 169.254.169.254\r\nConnection: close\r\n\r"
+      output_match_type: regex
+      output: '(?s)^HTTP/1\.1 200 OK\r\n.*"Token": "IQoJb3Jpz2cXp'
+      invert_match: false
+    confidence: High
+    comment: 'The session token begins with the first characters of the fixed dummy token in the source file, which the README says may be left alone, so it often survives when the key values are changed. The match uses only a short fragment of it. Only reachable from another host when port 54321 is exposed (the upstream build listens on every interface). Matched: IMDSpoof ac0c2c8 (Go 1.27.3) (2026-12).'
+  - name: imdspoof-listed-item-not-found
+    id: 3624
+    port: 54321
+    proto: tcp
+    steps:
+    - input_type: string
+      input: "GET /latest/meta-data/ HTTP/1.1\r\nHost: 169.254.169.254\r\nConnection: close\r\n\r"
+      output_match_type: regex
+      output: (?s)^HTTP/1\.1 200 OK\r\n.*\r\n\r\nami-id\nami-launch-index\n.*\niam/\n
+      invert_match: false
+    - input_type: string
+      input: "GET /latest/meta-data/ami-id HTTP/1.1\r\nHost: 169.254.169.254\r\nConnection: close\r\n\r"
+      reconnect: true
+      output_match_type: regex
+      output: '(?s)^HTTP/1\.1 404 Not Found\r\n.*X-Content-Type-Options: nosniff\r\n.*\r\n\r\n404 page not found\s*$'
+      invert_match: false
+    confidence: High
+    comment: 'The meta-data listing names ami-id, but requesting ami-id gives the 404 page of the Go standard library. Every instance has an AMI ID, and a metadata service answers the items it lists. Only reachable from another host when port 54321 is exposed (the upstream build listens on every interface). Matched: IMDSpoof ac0c2c8 (Go 1.27.3) (2026-12).'
+  - name: imdspoof-no-imdsv2-token
+    id: 3625
+    port: 54321
+    proto: tcp
+    steps:
+    - input_type: string
+      input: "GET /latest/meta-data/ HTTP/1.1\r\nHost: 169.254.169.254\r\nConnection: close\r\n\r"
+      output_match_type: regex
+      output: (?s)^HTTP/1\.1 200 OK\r\n.*\r\n\r\nami-id\nami-launch-index\n.*\niam/\n
+      invert_match: false
+    - input_type: string
+      input: "PUT /latest/api/token HTTP/1.1\r\nHost: 169.254.169.254\r\nX-aws-ec2-metadata-token-ttl-seconds: 60\r\nContent-Length: 0\r\nConnection: close\r\n\r"
+      reconnect: true
+      output_match_type: regex
+      output: '(?s)^HTTP/1\.1 404 Not Found\r\n.*X-Content-Type-Options: nosniff\r\n.*\r\n\r\n404 page not found\s*$'
+      invert_match: false
+    confidence: High
+    comment: 'The meta-data listing is served, but a correct IMDSv2 token request (PUT /latest/api/token with a TTL) gives the 404 page of the Go standard library. A metadata service returns a token. Only reachable from another host when port 54321 is exposed (the upstream build listens on every interface). Matched: IMDSpoof ac0c2c8 (Go 1.27.3) (2026-12).'
+  - name: imdspoof-ec2-admin-role
+    id: 3626
+    port: 54321
+    proto: tcp
+    steps:
+    - input_type: string
+      input: "GET /latest/meta-data/iam/security-credentials/ HTTP/1.1\r\nHost: 169.254.169.254\r\nConnection: close\r\n\r"
+      output_match_type: regex
+      output: '(?s)^HTTP/1\.1 200 OK\r\nContent-Type: text/plain\r\nDate: [^\r\n]+\r\nContent-Length: 10\r\nConnection: close\r\n\r\nec2-admin\s*$'
+      invert_match: false
+    confidence: Medium
+    comment: 'The role listing is always ec2-admin followed by a newline, with only the default headers of a Go server. The role name is fixed in the source; an operator can edit it, and a real role could have the same name. Only reachable from another host when port 54321 is exposed (the upstream build listens on every interface). Matched: IMDSpoof ac0c2c8 (Go 1.27.3) (2026-12).'
