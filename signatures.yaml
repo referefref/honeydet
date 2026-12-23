@@ -28234,3 +28234,75 @@ signatures:
         invert_match: false
     confidence: High
     comment: "The user service names itself at its root page. Normally seen only inside the cluster; the release manifest makes it a LoadBalancer service that is internal on Google's cloud only. Matched: HoneyKube 54729ff (2023-05), tested 2026-12."
+  - name: laura-backend-root-text
+    id: 3480
+    port: 3000
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: 'LAURA backend .{1,5} see /beacon, /lookup/:code'
+        invert_match: false
+    confidence: High
+    comment: "The backend's start page names the project and its routes. Matched: LAURA 29f1ea4 (2026-12)."
+  - name: laura-backend-lookup-page
+    id: 3481
+    port: 3000
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /lookup/x HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '<title>LAURA .{1,5} lookup</title>(?s:.*)<p>code: <code>x</code></p><p>'
+        invert_match: false
+    confidence: High
+    comment: "Lookup page for a code that does not exist: fixed title and echoed code, always status 200. Matched: LAURA 29f1ea4 (2026-12)."
+  - name: laura-backend-beacon-pixel
+    id: 3482
+    port: 3000
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /beacon/pixel.gif HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?is)^HTTP/1\.1 200 OK\r\n(?:.*\r\n)?content-type: image/gif\r\n(?:.*\r\n)?cache-control: no-store, max-age=0\r\n(?:.*\r\n)?vary: origin, access-control-request-method, access-control-request-headers\r\n.*GIF89a'
+        invert_match: false
+    confidence: Medium
+    comment: "The bait's image request without a kit code (nothing is recorded): 1x1 GIF at LAURA's path with its cache header and the framework's open CORS headers. Matched: LAURA 29f1ea4 (2026-12)."
+  - name: laura-backend-threat-validation
+    id: 3483
+    port: 3000
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "POST /threat HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 422 .*missing field `sense` at line 1 column 2'
+        invert_match: false
+    confidence: High
+    comment: "Scanner report address: an empty JSON object is refused with the name of LAURA's first required field (nothing is recorded). Not visible where a proxy limits /threat to the operator's networks. Matched: LAURA 29f1ea4 (2026-12)."
+  - name: laura-kit-page
+    id: 3484
+    port: 8080
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '<title>LAURA .{1,5} K.{1,2}der gegen Proximity-Datendiebstahl</title>'
+        invert_match: false
+    confidence: High
+    comment: "Self-hosted copy of LAURA's kit page. Matched: LAURA 29f1ea4 (2026-12)."
+  - name: laura-bait-album
+    id: 3485
+    port: 8080
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /kit-template/album.html HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)<title>Album</title>.*var KIT_ID = "[^"]{1,60}";\s+var BEACON_BASE = "'
+        invert_match: false
+    confidence: High
+    comment: "The bait album page (as template on the kit page's server). The same text identifies the bait file on disk. Matched: LAURA 29f1ea4 (2026-12)."
