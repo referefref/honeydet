@@ -28029,3 +28029,87 @@ signatures:
         invert_match: false
     confidence: High
     comment: "Console page of ADPot, a control panel that weakens a lab Windows domain, reachable from the network. It says that a deception domain is managed from here; the domain controller itself has no signature. Matched: ADPot 0232e9f (2026-12)."
+  - name: cloud-active-defense-heartbeat-header
+    id: 3750
+    port: 8000
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET / HTTP/1.1\r\nHost: x\r\nUser-Agent: Mozilla/5.0\r\nAccept: */*\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?is)^HTTP/1\.1 \d{3}[^\r\n]*\r\n(?:[^\r\n]+\r\n)*?x-cloud-active-defense: [^\r\n]+\r\n'
+        invert_match: false
+    confidence: Medium
+    comment: "Cloud Active Defense (SAP) in front of a web application with its default heartbeat decoy, which adds the header x-cloud-active-defense to every answer. An exposure check: the header is a documented health sign and is gone once the operator removes that decoy, so no match says nothing. Matched: Cloud Active Defense 990288a (after 2.3.4) on Envoy 1.29.2 and 1.39.6 (2026-12)."
+  - name: cloud-active-defense-heartbeat-header-port-80
+    id: 3751
+    port: 80
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET / HTTP/1.1\r\nHost: x\r\nUser-Agent: Mozilla/5.0\r\nAccept: */*\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?is)^HTTP/1\.1 \d{3}[^\r\n]*\r\n(?:[^\r\n]+\r\n)*?x-cloud-active-defense: [^\r\n]+\r\n'
+        invert_match: false
+    confidence: Medium
+    comment: "Cloud Active Defense (SAP) in front of a web application on port 80 with its default heartbeat decoy, which adds the header x-cloud-active-defense to every answer. An exposure check: the header is a documented health sign and is gone once the operator removes that decoy, so no match says nothing. Matched: Cloud Active Defense 990288a (after 2.3.4) on Envoy 1.29.2 and 1.39.6 (2026-12)."
+  - name: cloud-active-defense-sorted-headers-express
+    id: 3752
+    port: 8000
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET / HTTP/1.1\r\nHost: x\r\nUser-Agent: Mozilla/5.0\r\nAccept: */*\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\ncontent-type: text/[^\r\n]+\r\n(?:[^\r\n]+\r\n)*?(?:date: [^\r\n]+\r\n(?:[^\r\n]+\r\n)*?etag: W/[^\r\n]+\r\n|etag: W/[^\r\n]+\r\n(?:[^\r\n]+\r\n)*?date: [^\r\n]+\r\n)(?:[^\r\n]+\r\n)*?x-powered-by: Express\r\n(?:[^\r\n]+\r\n)*?x-envoy-upstream-service-time: \d+\r\n'
+        invert_match: false
+    confidence: Medium
+    comment: "Cloud Active Defense in front of a Node.js Express application, with or without the heartbeat decoy. The plug-in writes the application's headers back sorted by value, so x-powered-by: Express comes after date and etag; Express sets it first and Node.js adds date last. Medium because only applications that keep the Express header match. Matched: Cloud Active Defense 990288a (after 2.3.4) on Envoy 1.29.2 and 1.39.6 (2026-12)."
+  - name: cloud-active-defense-sorted-headers-express-port-80
+    id: 3753
+    port: 80
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET / HTTP/1.1\r\nHost: x\r\nUser-Agent: Mozilla/5.0\r\nAccept: */*\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\ncontent-type: text/[^\r\n]+\r\n(?:[^\r\n]+\r\n)*?(?:date: [^\r\n]+\r\n(?:[^\r\n]+\r\n)*?etag: W/[^\r\n]+\r\n|etag: W/[^\r\n]+\r\n(?:[^\r\n]+\r\n)*?date: [^\r\n]+\r\n)(?:[^\r\n]+\r\n)*?x-powered-by: Express\r\n(?:[^\r\n]+\r\n)*?x-envoy-upstream-service-time: \d+\r\n'
+        invert_match: false
+    confidence: Medium
+    comment: "Cloud Active Defense in front of a Node.js Express application on port 80, with or without the heartbeat decoy. The plug-in writes the application's headers back sorted by value, so x-powered-by: Express comes after date and etag; Express sets it first and Node.js adds date last. Medium because only applications that keep the Express header match. Matched: Cloud Active Defense 990288a (after 2.3.4) on Envoy 1.29.2 and 1.39.6 (2026-12)."
+  - name: cloud-active-defense-sorted-headers-static-site
+    id: 3754
+    port: 8000
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET / HTTP/1.1\r\nHost: x\r\nUser-Agent: Mozilla/5.0\r\nAccept: */*\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\ncontent-type: text/[^\r\n]+\r\n(?:[^\r\n]+\r\n)*?server: envoy\r\n(?:[^\r\n]+\r\n)*?accept-ranges: bytes\r\n(?:date|last-modified): [^\r\n]+\r\n(?:[^\r\n]+\r\n)*?x-envoy-upstream-service-time: \d+\r\n(?:[^\r\n]+\r\n)*?transfer-encoding: chunked\r\n'
+        invert_match: false
+    confidence: Medium
+    comment: "Cloud Active Defense in front of nginx or another web server that serves files, with or without the heartbeat decoy. Headers sorted by value (server: envoy, then accept-ranges, then the dates) and a file of known size sent in chunks without content-length; plain Envoy keeps the server's order and the length. Matched: Cloud Active Defense 990288a (after 2.3.4) on Envoy 1.29.2 and 1.39.6 (2026-12)."
+  - name: cloud-active-defense-sorted-headers-static-site-port-80
+    id: 3755
+    port: 80
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET / HTTP/1.1\r\nHost: x\r\nUser-Agent: Mozilla/5.0\r\nAccept: */*\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\ncontent-type: text/[^\r\n]+\r\n(?:[^\r\n]+\r\n)*?server: envoy\r\n(?:[^\r\n]+\r\n)*?accept-ranges: bytes\r\n(?:date|last-modified): [^\r\n]+\r\n(?:[^\r\n]+\r\n)*?x-envoy-upstream-service-time: \d+\r\n(?:[^\r\n]+\r\n)*?transfer-encoding: chunked\r\n'
+        invert_match: false
+    confidence: Medium
+    comment: "Cloud Active Defense in front of nginx or another web server that serves files on port 80, with or without the heartbeat decoy. Headers sorted by value (server: envoy, then accept-ranges, then the dates) and a file of known size sent in chunks without content-length; plain Envoy keeps the server's order and the length. Matched: Cloud Active Defense 990288a (after 2.3.4) on Envoy 1.29.2 and 1.39.6 (2026-12)."
+  - name: cloud-active-defense-demo-exhaust-by-host-name
+    id: 3756
+    port: 8000
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET / HTTP/1.1\r\nHost: exhaust\r\nUser-Agent: Mozilla/5.0\r\nAccept: */*\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\n.*server: envoy\r\n.*<div class="label">EXHAUST</div>'
+        invert_match: false
+    confidence: High
+    comment: "Cloud Active Defense's full demonstration set-up: the proxy keeps its diversion targets as virtual hosts, so a request with the host name exhaust reaches the project's sample copy, which labels itself EXHAUST. Matched: Cloud Active Defense 990288a (after 2.3.4), full compose file, on Envoy 1.29.2 (2026-12)."
