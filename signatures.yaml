@@ -27539,3 +27539,39 @@ signatures:
       invert_match: false
     confidence: High
     comment: 'An unsigned POST is refused with 401 and a fixed text that names the HONEYTOKENS_SECRET variable. Other headers are allowed for, so it also matches through a reverse proxy that has no address allowlist. Matched: honeytokens 0.2.0, commit 0d5f487 (2026-12).'
+  - name: miasma-page-maze-invented-address
+    id: 3780
+    port: 9999
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /hd-7b1e0c52d9 HTTP/1.0\r\nHost: x\r\nUser-Agent: Mozilla/5.0\r\n\r"
+        output_match_type: regex
+        output: '(?is)^HTTP/1\.[01] 200 OK\r\n(?:[^\r\n]+\r\n)*?content-type: text/html\r\n.*<pre style="white-space: pre-wrap"><code>.*<ul>(?:<li><a href="/[^"]*[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}(?:\?page=\d+)?">[^<]+</a></li>)+</ul>'
+        invert_match: false
+    confidence: High
+    comment: "Miasma on its own port answers every address with status 200 and a generated page. All seven page templates share two fixed parts: a block opened by <pre style=\"white-space: pre-wrap\"><code> and an unbroken link list in which every link ends in a random version 4 UUID (with ?page=N if a depth limit is set). A page at the depth limit has no links and does not match. Matched: Miasma 0.4.4 (2026-12)."
+  - name: miasma-page-maze-behind-web-server-crawler-user-agent
+    id: 3781
+    port: 80
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /hd-7b1e0c52d9 HTTP/1.0\r\nHost: x\r\nUser-Agent: Mozilla/5.0 (compatible; GPTBot/1.2)\r\n\r"
+        output_match_type: regex
+        output: '(?is)^HTTP/1\.[01] 200 OK\r\n(?:[^\r\n]+\r\n)*?content-type: text/html\r\n.*<pre style="white-space: pre-wrap"><code>.*<ul>(?:<li><a href="/[^"]*[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}(?:\?page=\d+)?">[^<]+</a></li>)+</ul>'
+        invert_match: false
+    confidence: Medium
+    comment: "The same Miasma page on port 80, for a client that calls itself an AI crawler. Medium because the web server in front decides which user agents reach Miasma: a site that uses only a hidden path, or another user-agent list, does not match. Matched: Miasma 0.4.4 behind nginx 1.22 with user-agent routing (2026-12)."
+  - name: miasma-page-maze-documented-path
+    id: 3782
+    port: 80
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /naughty-bots/ HTTP/1.0\r\nHost: x\r\nUser-Agent: Mozilla/5.0\r\n\r"
+        output_match_type: regex
+        output: '(?is)^HTTP/1\.[01] 200 OK\r\n(?:[^\r\n]+\r\n)*?content-type: text/html\r\n.*<pre style="white-space: pre-wrap"><code>.*<ul>(?:<li><a href="/[^"]*[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}(?:\?page=\d+)?">[^<]+</a></li>)+</ul>'
+        invert_match: false
+    confidence: Medium
+    comment: "Miasma behind a web server at /naughty-bots/, the path used as the example in the project's guide. Medium because the operator chooses the path. Matched: Miasma 0.4.4 behind nginx 1.22 set up as in the guide (2026-12)."
