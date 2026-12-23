@@ -27683,3 +27683,54 @@ signatures:
         invert_match: false
     confidence: Medium
     comment: "db-legacy.conf with Incantation's fixed header (title, date, owner) and generator line. No password, host or token is matched, so it also finds a set whose alert addresses were changed. The file exists from version 2.0 and is left out with --no-canary-docs. Matched: Incantation 2.0 (5b73179) (2026-12)."
+  - name: modlure-modbus-read-past-address-space
+    id: 3840
+    port: 5020
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: "00a100000006f703ffff0002"
+        output_match_type: hex
+        output: "00a100000007f7030400000000"
+        invert_match: false
+    confidence: High
+    comment: "modlure (cognis-digital) Modbus/TCP honeypot: a read of two holding registers starting at 65535, the last address there is, is answered with two zero registers. A genuine Modbus server answers with exception 02 (illegal data address), because the second register cannot exist. Read-only probe. Port 5020 is modlure's own default port. Matched: modlure d738167, reported version 1.0.0 (2026-12)."
+  - name: modlure-modbus-read-without-address-answered
+    id: 3841
+    port: 5020
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: "00a2000000020103"
+        output_match_type: hex
+        output: "00a200000003010300"
+        invert_match: false
+    confidence: High
+    comment: "modlure (cognis-digital) Modbus/TCP honeypot: a read holding registers request that carries no address and no quantity gets a normal, empty reply (byte count 0). Genuine Modbus servers close the connection or answer with an exception. Read-only probe. Matched: modlure d738167, reported version 1.0.0 (2026-12)."
+  - name: modlure-modbus-every-unit-zero-no-identity
+    id: 3842
+    port: 5020
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: "00a300000006110400640001"
+        output_match_type: hex
+        output: "00a3000000051104020000"
+        invert_match: false
+      - input_type: hex
+        input: "00a400000006f701fff80010"
+        output_match_type: hex
+        output: "00a400000005f701020000"
+        invert_match: false
+      - input_type: hex
+        input: "00a5000000020111"
+        output_match_type: hex
+        output: "00a500000003019101"
+        invert_match: false
+      - input_type: hex
+        input: "00a600000005012b0e0100"
+        output_match_type: hex
+        output: "00a60000000301ab01"
+        invert_match: false
+    confidence: High
+    comment: "modlure (cognis-digital) Modbus/TCP honeypot: on one connection, unit 17 returns zero for input register 100, unit 247 returns zeros for sixteen coils that run past the last address, and both identity functions (report server ID 0x11 and read device identification 0x2B) are refused with exception 01. Each reply alone can occur on a genuine idle device except the coil read, which must give exception 02. Read-only probes. Matched: modlure d738167, reported version 1.0.0 (2026-12)."
