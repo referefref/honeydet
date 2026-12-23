@@ -28113,3 +28113,52 @@ signatures:
         invert_match: false
     confidence: High
     comment: "Cloud Active Defense's full demonstration set-up: the proxy keeps its diversion targets as virtual hosts, so a request with the host name exhaust reaches the project's sample copy, which labels itself EXHAUST. Matched: Cloud Active Defense 990288a (after 2.3.4), full compose file, on Envoy 1.29.2 (2026-12)."
+  - name: xendity-unpacked-firmware-fixed-file-date
+    id: 3830
+    port: web-ports
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?si)^HTTP/1\.[01] 200 .*\r\nLast-Modified: Tue, 01 Jan 2019 05:00:00 GMT\r\n'
+        invert_match: false
+    confidence: Medium
+    comment: "Emulated device whose firmware was unpacked by xEndity's xfs extractor (a derivative of fw2tar, whose own output was not tested). The extractor writes one fixed time, 1 January 2019 05:00:00 UTC (Unix 1546318800), on every file of the root filesystem, so the device's web server reports it as Last-Modified for static pages; the same firmware on a genuine machine reports its build date. Needs a web server that sends Last-Modified and a static start page. Matched: xEndity 858f447 with penguin 3.1.70, OpenWrt 22.03.7 guest (2026-12)."
+  - name: xendity-penguin-kernel-command-line
+    id: 3831
+    port: 22
+    proto: tcp
+    ssh_exec: true
+    steps:
+      - input_type: string
+        input: "cat /proc/cmdline"
+        output_match_type: regex
+        output: 'init=/igloo/[^ ]+ .*LD_PRELOAD=lib_inject\.so'
+        invert_match: false
+    confidence: High
+    comment: "Firmware running in the penguin rehosting framework, which xEndity uses for its emulated devices. Needs a valid login (xEndity's default: -u root -pw root). The guest kernel is started with penguin's own init program below /igloo and its injected library, and both stay readable in /proc/cmdline. A genuine device shows its boot loader's options. Matched: xEndity 858f447 with penguin 3.1.70, OpenWrt 22.03.7 guest (2026-12)."
+  - name: xendity-platform-web-page
+    id: 3832
+    port: 8000
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.[01] 200 .*<title>xEndity - Emulated Network Digital Interface Twin</title>'
+        invert_match: false
+    confidence: High
+    comment: "Exposure check, not a decoy: the management page of the xEndity platform answers. It controls Docker on its machine and listens on 127.0.0.1:8000 by default, so it should never be reachable from a network. Matched: xEndity 858f447 (2026-12)."
+  - name: xendity-platform-login-page
+    id: 3833
+    port: 8000
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /accounts/login/ HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.[01] 200 .*<title>Login - xEndity</title>'
+        invert_match: false
+    confidence: High
+    comment: "Exposure check, not a decoy: the login page of the xEndity platform answers. Unlike 3832 it also matches when the start page has been put behind the login. A server that only accepts its own host names refuses the probe. Matched: xEndity 858f447 (2026-12)."
