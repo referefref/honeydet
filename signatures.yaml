@@ -28174,3 +28174,63 @@ signatures:
         invert_match: false
     confidence: High
     comment: "Dashboard of BUDA, which plays invented users on decoy Windows hosts, reachable from the network. It says that simulated user activity is managed from here; the Windows hosts themselves have no signature. Matched: BUDA 1.0.0, commit 6368f5e (2026-12)."
+  - name: honeykube-shop-tls-certificate
+    id: 3740
+    port: 443
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: "1603010068010000640303000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f00000a002fc02fc030009c003501000031000a00080006001d00170018000b00020100000d000e000c0401050106010403050308040023000000170000ff01000100"
+        output_match_type: regex
+        output: '(?s)^\x16\x03\x03.*Acme Co.*Acme Co.*\x11\x04\x090\x07.\x05:8080'
+        invert_match: false
+    confidence: Medium
+    comment: "A TLS 1.2 ClientHello. HoneyKube's front end creates its own certificate at the first start with a small Go library: issuer and subject O=Acme Co, and as host name the listening address, ':8080', which is not a valid host name. Another Go program that uses the same library with the same listening address would look alike. Matched: HoneyKube 54729ff (2023-05), tested 2026-12."
+  - name: honeykube-shop-error-page
+    id: 3741
+    port: 80
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /product/0 HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.[01] 500 .*<title>\s*Techno Gadgets\s*</title>.*Error in the server(\([0-9.]*\))?: .*go v1\.11\.5 linux/amd64'
+        invert_match: false
+    confidence: High
+    comment: "An unknown product returns the shop's error page with status 500: title 'Techno Gadgets', the fixed words 'Error in the server' and the fixed text 'go v1.11.5 linux/amd64'. Online Boutique shows its own title and neither text. Matched: HoneyKube 54729ff (2023-05), tested 2026-12."
+  - name: honeykube-shop-account-page
+    id: 3742
+    port: 80
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /user HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.[01] 200 .*shop_session-id=.*<title>\s*Techno Gadgets\s*</title>.*(name="signup_repeat_pass"|User Account</label>)'
+        invert_match: false
+    confidence: High
+    comment: "The account page that HoneyKube adds to Online Boutique, with the title 'Techno Gadgets' and the shop's session cookie; the sign-up form, or the account view while somebody is signed in. Online Boutique answers 404. Matched: HoneyKube 54729ff (2023-05), tested 2026-12."
+  - name: honeykube-shop-home-page
+    id: 3743
+    port: 80
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.[01] 200 .*shop_session-id=.*<title>\s*Techno Gadgets\s*</title>.*CREATED BY CSX-AGENCY'
+        invert_match: false
+    confidence: Medium
+    comment: "The home page: Online Boutique's session cookie together with the title 'Techno Gadgets' and the footer 'CREATED BY CSX-AGENCY'. The texts are easy to change in the templates. Matched: HoneyKube 54729ff (2023-05), tested 2026-12."
+  - name: honeykube-userdbservice-greeting
+    id: 3744
+    port: 5000
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.[01] 200 .*Server: gunicorn.*\{"message":\s*"Successfully reached userdbservice!",\s*"status_code":\s*200\}'
+        invert_match: false
+    confidence: High
+    comment: "The user service names itself at its root page. Normally seen only inside the cluster; the release manifest makes it a LoadBalancer service that is internal on Google's cloud only. Matched: HoneyKube 54729ff (2023-05), tested 2026-12."
