@@ -27378,3 +27378,87 @@ signatures:
         read_wait_ms: 3000
     confidence: High
     comment: "Requires -u/-pw (any user name and password are accepted) and honeydet 1.9.0 or later. The server sends its fixed prompt '<user name used to log in>@localhost:~/ $' as soon as the session channel opens, before any request, and refuses exec requests, so a command given on the SSH command line returns the prompt instead of its output. The prompt text is a constant in ssh_server.py: no space after the dollar sign, a slash after the tilde and a dollar sign even for root. The model is not involved, so it also matches with the back end down. Genuine OpenSSH runs the command and prints no prompt. Matched: LLM-Honeypot 327d68c with Paramiko 5.1.0, upstream ssh_server.py and the companion versions (2026-12)."
+  - name: hollama-path-not-found
+    id: 3650
+    port: 11434
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /hd-{{rand}} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 404 NOT FOUND\r\n.*\r\nContent-Type: text/html; charset=utf-8\r\n.*\r\n\r\nPath not found$'
+        invert_match: false
+    confidence: High
+    comment: "Any path without a stored answer returns the bare text 'Path not found' as text/html with the upper-case status text of Flask. Genuine Ollama (Go, Gin; 0.40.21 tested) answers '404 page not found' as text/plain, and Flask's own 404 is an HTML page. Holds whatever answers are loaded, under Flask's development server and gunicorn. Another Flask application whose whole 404 body is these words would match too, so confirm with 3651 or 3652. Matched: Hollama a6631fa (2025-02), Flask 3.1.0, Werkzeug 3.1.9 (2026-12)."
+  - name: hollama-static-route-404
+    id: 3651
+    port: 11434
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "POST /api/hd-{{rand}} HTTP/1.1\r\nHost: x\r\nConnection: close\r\nContent-Length: 0\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 404 NOT FOUND\r\n.*\r\n\r\nPath not found$'
+        invert_match: false
+      - input_type: string
+        input: "GET /static/hd-{{rand}} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 404 NOT FOUND\r\n.*\r\n\r\n<!doctype html>\n<html lang=en>\n<title>404 Not Found</title>'
+        invert_match: false
+        reconnect: true
+    confidence: High
+    comment: "Two different 404 answers on one server: 'Path not found' from the catch-all route, and Flask's default HTML page below /static/, which Flask registers for every application. Genuine Ollama gives '404 page not found' for both. Holds whatever answers are loaded. Matched: Hollama a6631fa (2025-02), Flask 3.1.0, Werkzeug 3.1.9 (2026-12)."
+  - name: hollama-unknown-path-methods
+    id: 3652
+    port: 11434
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "DELETE /hd-{{rand}} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 404 NOT FOUND\r\n.*\r\n\r\nPath not found$'
+        invert_match: false
+      - input_type: string
+        input: "PATCH /hd-{{rand}} HTTP/1.1\r\nHost: x\r\nConnection: close\r\nContent-Length: 0\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 405 METHOD NOT ALLOWED\r\n.*\r\nAllow: (?:(?:GET|HEAD|POST|PUT|DELETE|OPTIONS)(?:, )?){6}\r\n'
+        invert_match: false
+        reconnect: true
+    confidence: High
+    comment: "The catch-all route accepts GET, POST, PUT and DELETE, so an unknown path gives 'Path not found' for DELETE but 405 for PATCH, with an Allow header naming the route's six methods (the order varies). Genuine Ollama answers 404 for every method on an unknown path. Holds whatever answers are loaded. Matched: Hollama a6631fa (2025-02), Flask 3.1.0, Werkzeug 3.1.9 (2026-12)."
+  - name: hollama-root-500-no-answers
+    id: 3653
+    port: 11434
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 500 INTERNAL SERVER ERROR\r\n.*\r\n\r\n<!doctype html>\n<html lang=en>\n<title>500 Internal Server Error</title>'
+        invert_match: false
+      - input_type: string
+        input: "GET /api/hd-{{rand}} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 404 NOT FOUND\r\n.*\r\n\r\nPath not found$'
+        invert_match: false
+        reconnect: true
+    confidence: Medium
+    comment: "As published, with no answer stored for the root page, GET / fails with Flask's 500 page while other paths return 'Path not found'. Genuine Ollama answers 'Ollama is running'. Medium: it stops matching once the operator stores an answer for the root page. Matched: Hollama a6631fa (2025-02) with an empty answer table, Flask 3.1.0, Werkzeug 3.1.9 (2026-12)."
+  - name: hollama-version-any-method
+    id: 3654
+    port: 11434
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /api/version HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\n.*\r\nContent-Type: application/json\r\n.*\r\n\r\n\{"version":"[^"]*"\}\n?$'
+        invert_match: false
+      - input_type: string
+        input: "DELETE /api/version HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\n.*\r\nContent-Type: application/json\r\n.*\r\n\r\n\{"version":"[^"]*"\}\n?$'
+        invert_match: false
+        reconnect: true
+    confidence: Medium
+    comment: "Stored answers are found by path only (the method column of the table is not consulted), so DELETE /api/version returns the version just as GET does, as Flask JSON with a trailing newline. Genuine Ollama answers 405 to the DELETE and sends no trailing newline. Holds for any version string and does not depend on the 404 text. Medium: needs a JSON answer stored for /api/version. Matched: Hollama a6631fa (2025-02) with an answer for /api/version, Flask 3.1.0, Werkzeug 3.1.9 (2026-12)."
