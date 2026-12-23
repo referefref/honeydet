@@ -27503,3 +27503,15 @@ signatures:
         min_response_ms: 1000
     confidence: Medium
     comment: "As 3660 but without an upper limit on the second step, so it also matches when the idle limit has been raised: half a bind request closes the connection at once, while an UnbindRequest with message ID 3 leaves it open for at least a second. Genuine servers do the opposite in both cases. The -timeout must be longer than the idle limit (for example -timeout 40 for a limit of 30 seconds). Matched: LLM-based-LDAP-Honeypot 1112c0d (2025-08) with idle limits of 2, 4 and 30 seconds (2026-12)."
+  - name: azazel-deception-reference-page
+    id: 3670
+    port: 8080
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\n.*<title>Public Health Intranet</title>.*Reference synthetic environment\. No real organizational data is present\.'
+        invert_match: false
+    confidence: High
+    comment: "The reference web decoy of the Azazel System (Azazel-Deception, package municipal-linux-v1) served unchanged: its page is titled 'Public Health Intranet' and says itself that it is a synthetic environment. No genuine site carries both. Replacing the page removes the match. Also seen on port 80 by a visitor whom Azazel-Edge has redirected to this page. Matched: Azazel-Deception fe0f44e (2026-11), reference image sha256:c187c4ce32a2 and the same page on nginx 1.22.1 (2026-12)."
