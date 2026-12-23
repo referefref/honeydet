@@ -27854,3 +27854,178 @@ signatures:
         max_response_ms: 13500
     confidence: High
     comment: "Drosera SSH tarpit on port 2222 at its default --delay. It never sends an SSH version line: the moment a connection is accepted, before the client has sent anything, it sends one line of exactly 30 random letters and digits ending in CRLF, and then another every 7 to 13 seconds (the --delay of 10000 ms times a random factor of 0.7 to 1.3), ignoring everything the client sends. This signature connects, sends nothing, matches the first line within 1.5 s and a second line of the same shape 6.5 to 13.5 s later on the still-open connection. Genuine SSH servers send SSH-2.0- first; endlessh and tarssh are silent for about 10 s and endlessh-go for 1 s; bagel also sends a line at once, but the lines of all four vary in length and contain punctuation or spaces; DecoySSH sends 32 letters and digits by default. Needs honeydet -timeout 15 or more (7 to 13 s per probe). A DecoySSH set to --length 30 has the same shape and a fixed 10 s pace, so repeat the probe if the two must be told apart: Drosera's gaps vary from line to line. Matched: Drosera 0.4.1 (2026-12)."
+  - name: decoyssh-ssh-tarpit-32-char-first-line-port-22
+    id: 3870
+    port: "22"
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: ""
+        output_match_type: regex
+        output: '^[A-Za-z0-9]{32}$'
+        invert_match: false
+        max_response_ms: 1500
+    confidence: Medium
+    comment: "DecoySSH SSH tarpit on port 22 (its default port). It never sends an SSH version line: the moment a connection is accepted, before the client has sent anything, it sends one line of exactly 32 random letters and digits (its --length default; every line has the full length) ending in CRLF, and then another every 10 seconds (its --delay default), ignoring everything the client sends. This signature connects, sends nothing and matches the first line, so it does not depend on --delay and works at honeydet's default -timeout 5. Genuine SSH servers send SSH-2.0- first; endlessh and tarssh are silent for about 10 s and endlessh-go for 1 s; bagel also sends a line at once, but the lines of all four vary in length and contain punctuation or spaces; Drosera sends 30 letters and digits at irregular intervals of 7 to 13 s. Medium because it rests on one line and on the default --length; 3872 also checks the pace. Matched: DecoySSH 1.1.1 at --delay 10000, 3000 and 1000 (2026-12)."
+  - name: decoyssh-ssh-tarpit-32-char-first-line-port-2222
+    id: 3871
+    port: "2222"
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: ""
+        output_match_type: regex
+        output: '^[A-Za-z0-9]{32}$'
+        invert_match: false
+        max_response_ms: 1500
+    confidence: Medium
+    comment: "DecoySSH SSH tarpit on port 2222 (the default port of its container image). It never sends an SSH version line: the moment a connection is accepted, before the client has sent anything, it sends one line of exactly 32 random letters and digits (its --length default; every line has the full length) ending in CRLF, and then another every 10 seconds (its --delay default), ignoring everything the client sends. This signature connects, sends nothing and matches the first line, so it does not depend on --delay and works at honeydet's default -timeout 5. Genuine SSH servers send SSH-2.0- first; endlessh and tarssh are silent for about 10 s and endlessh-go for 1 s; bagel also sends a line at once, but the lines of all four vary in length and contain punctuation or spaces; Drosera sends 30 letters and digits at irregular intervals of 7 to 13 s. Medium because it rests on one line and on the default --length; 3873 also checks the pace. Matched: DecoySSH 1.1.1 at --delay 10000, 3000 and 1000 (2026-12)."
+  - name: decoyssh-ssh-tarpit-32-char-lines-ten-second-pace-port-22
+    id: 3872
+    port: "22"
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: ""
+        output_match_type: regex
+        output: '^[A-Za-z0-9]{32}$'
+        invert_match: false
+        max_response_ms: 1500
+      - input_type: hex
+        input: ""
+        output_match_type: regex
+        output: '^[A-Za-z0-9]{32}$'
+        invert_match: false
+        min_response_ms: 9500
+        max_response_ms: 10700
+    confidence: High
+    comment: "DecoySSH SSH tarpit on port 22 (its default port) at its default --delay and --length. It never sends an SSH version line: the moment a connection is accepted, before the client has sent anything, it sends one line of exactly 32 random letters and digits (its --length default; every line has the full length) ending in CRLF, and then another every 10 seconds (its --delay default), ignoring everything the client sends. This signature connects, sends nothing, matches the first line within 1.5 s and a second line of the same shape 9.5 to 10.7 s later on the still-open connection. Genuine SSH servers send SSH-2.0- first; endlessh and tarssh are silent for about 10 s and endlessh-go for 1 s; bagel also sends a line at once, but the lines of all four vary in length and contain punctuation or spaces; Drosera sends 30 letters and digits at irregular intervals of 7 to 13 s. Needs honeydet -timeout 12 or more (about 10 s per probe). Matched: DecoySSH 1.1.1 (2026-12)."
+  - name: decoyssh-ssh-tarpit-32-char-lines-ten-second-pace-port-2222
+    id: 3873
+    port: "2222"
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: ""
+        output_match_type: regex
+        output: '^[A-Za-z0-9]{32}$'
+        invert_match: false
+        max_response_ms: 1500
+      - input_type: hex
+        input: ""
+        output_match_type: regex
+        output: '^[A-Za-z0-9]{32}$'
+        invert_match: false
+        min_response_ms: 9500
+        max_response_ms: 10700
+    confidence: High
+    comment: "DecoySSH SSH tarpit on port 2222 (the default port of its container image) at its default --delay and --length. It never sends an SSH version line: the moment a connection is accepted, before the client has sent anything, it sends one line of exactly 32 random letters and digits (its --length default; every line has the full length) ending in CRLF, and then another every 10 seconds (its --delay default), ignoring everything the client sends. This signature connects, sends nothing, matches the first line within 1.5 s and a second line of the same shape 9.5 to 10.7 s later on the still-open connection. Genuine SSH servers send SSH-2.0- first; endlessh and tarssh are silent for about 10 s and endlessh-go for 1 s; bagel also sends a line at once, but the lines of all four vary in length and contain punctuation or spaces; Drosera sends 30 letters and digits at irregular intervals of 7 to 13 s. Needs honeydet -timeout 12 or more (about 10 s per probe). Matched: DecoySSH 1.1.1 (2026-12)."
+  - name: ghostiam-dashboard-key-prompt
+    id: 3770
+    port: 8080
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 401 Unauthorized\r\n.*Unauthorized .{1,8}pass \?api_key=, the ghostiam_key cookie, or X-API-Key'
+        invert_match: false
+    confidence: High
+    comment: "GhostIam (kakashi-kx): the dashboard, started with a key, names its cookie ghostiam_key in the refusal. Finds an exposed console, not the decoys: those are ordinary IAM users answered by AWS. One GET, changes nothing. Matched: GhostIam v1.0.0 (aac1a23) (2026-12)."
+  - name: ghostiam-dashboard-open
+    id: 3771
+    port: 8080
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\n.*<title>Dashboard .{1,8}GhostIam</title>'
+        invert_match: false
+    confidence: High
+    comment: "GhostIam (kakashi-kx): the dashboard, started without a key, shows its home page to anybody. Everything in it (decoy names, key IDs, alerts) can be read and changed. One GET, changes nothing. Matched: GhostIam v1.0.0 (aac1a23) (2026-12)."
+  - name: dolos-t-ssh-template-banner
+    id: 3820
+    port: 22
+    proto: tcp
+    ssh_exec: true
+    steps:
+      - input_type: string
+        input: "cat /etc/ssh/welcome-banner"
+        output_match_type: regex
+        output: '(?s)Welcome to My Custom SSH Server.*This is a development server, don.t break anything\..*BASE4 Security'
+        invert_match: false
+    confidence: High
+    comment: "DOLOS-T (Base4 Security) SSH decoy with its template texts. Needs the login of the template (-u root -pw your_password). The file is also the Banner of the server, so any SSH client shows the same text before the login; the signature reads it from the file because the banner is sent inside the encrypted connection. Genuine OpenSSH sends no banner by default and an operator's own banner has another text. An edited welcome_banner.txt removes the match. Matched: DOLOST 1.2, a3e61c7 (2026-12)."
+  - name: dolos-t-ssh-logs-linked-to-stdout
+    id: 3821
+    port: 22
+    proto: tcp
+    ssh_exec: true
+    steps:
+      - input_type: string
+        input: "readlink /var/log/dpkg.log /var/log/apt/history.log /var/log/btmp"
+        output_match_type: regex
+        output: '(?m)^/dev/stdout\r?\n/dev/stdout\r?\n/dev/stdout\r?$'
+        invert_match: false
+      - input_type: string
+        input: "cat /proc/1/comm"
+        output_match_type: regex
+        output: '(?m)^sshd\r?$'
+        invert_match: false
+    confidence: High
+    comment: "DOLOS-T (Base4 Security) SSH decoy, independent of its texts. Needs a valid login (template: -u root -pw your_password). The decoy's Dockerfile turns every file below /var/log, package logs and failed-login record included, into a link to /dev/stdout, and sshd is process 1. On a genuine server these are ordinary files and process 1 is an init system; an ordinary OpenSSH container has sshd as process 1 but keeps its package logs. Matched: DOLOST 1.2, a3e61c7 (2026-12)."
+  - name: dolos-t-apache-template-page
+    id: 3822
+    port: web-ports
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\n.*Server: Apache.*<title>Financial API - Under Development</title>.*This support portal is our test instance and should not be used in production\..*<img src="DemoFinanceLogo\.png" alt="Demo">'
+        invert_match: false
+    confidence: High
+    comment: "DOLOS-T (Base4 Security) Apache decoy with its template page: title and heading 'Financial API - Under Development', the support portal sentence and the image DemoFinanceLogo.png. The server itself is a genuine Apache, so an edited page removes the match. Matched: DOLOST 1.2, a3e61c7 (2026-12)."
+  - name: dolos-t-apache-template-logo
+    id: 3823
+    port: web-ports
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "HEAD /DemoFinanceLogo.png HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\n.*Content-Length: 277652\r\n.*Content-Type: image/png'
+        invert_match: false
+    confidence: High
+    comment: "DOLOS-T (Base4 Security) Apache decoy: the template's demonstration logo is served under its original name and with its original size (277652 bytes). Still matches after the page text has been edited, as long as the image file is left in the decoy's folder. Matched: DOLOST 1.2, a3e61c7 (2026-12)."
+  - name: dolos-t-ssh-debug-lines-in-session
+    id: 3824
+    port: 22
+    proto: tcp
+    ssh_exec: true
+    steps:
+      - input_type: string
+        input: "echo hd-{{rand}}"
+        output_match_type: regex
+        output: '(?s)hd-{{rand}}.*debug1: permanently_set_uid: \d+/\d+'
+        invert_match: false
+      - input_type: string
+        input: "grep -c '^LogLevel DEBUG' /etc/ssh/sshd_config"
+        output_match_type: regex
+        output: '(?m)^1\r?$'
+        invert_match: false
+    confidence: High
+    comment: "DOLOS-T (Base4 Security) SSH decoy, independent of its texts. Needs a valid login (template: -u root -pw your_password). The template starts sshd with -e (log to standard error) and LogLevel DEBUG, so the server's own debug lines ('debug1: permanently_set_uid: 0/0') appear in the error output of the visitor's session. A genuine server logs to syslog or the journal and a session shows only the command's output. Any other OpenSSH container run with both settings would do the same. Matched: DOLOST 1.2, a3e61c7 (2026-12)."
+  - name: adpot-console-exposed
+    id: 3730
+    port: 3000
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 .*content="Web site created using create-react-app".*<title>ADPot</title>'
+        invert_match: false
+    confidence: High
+    comment: "Console page of ADPot, a control panel that weakens a lab Windows domain, reachable from the network. It says that a deception domain is managed from here; the domain controller itself has no signature. Matched: ADPot 0232e9f (2026-12)."
