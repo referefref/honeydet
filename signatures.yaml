@@ -27734,3 +27734,57 @@ signatures:
         invert_match: false
     confidence: High
     comment: "modlure (cognis-digital) Modbus/TCP honeypot: on one connection, unit 17 returns zero for input register 100, unit 247 returns zeros for sixteen coils that run past the last address, and both identity functions (report server ID 0x11 and read device identification 0x2B) are refused with exception 01. Each reply alone can occur on a genuine idle device except the coil read, which must give exception 02. Read-only probes. Matched: modlure d738167, reported version 1.0.0 (2026-12)."
+  - name: mcp-threat-trap-initialize-server-name
+    id: 3710
+    port: 8787
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "POST /mcp HTTP/1.1\r\nHost: mcp\r\nContent-Type: application/json\r\nAccept: application/json, text/event-stream\r\nContent-Length: 152\r\nConnection: close\r\n\r\n{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{},\"clientInfo\":{\"name\":\"probe\",\"version\":\"1.0\"}}}"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\n.*"serverInfo":\{"name":"Deception Honeypot Server","version":"[^"]*"'
+        invert_match: false
+    confidence: High
+    comment: "Deception Remote MCP Server (MCP Threat Trap, harshadk99): the MCP handshake names the server 'Deception Honeypot Server'. Default name in the source; gone once the operator edits it. Does not call the trap tool. Port 8787 is the local default of wrangler dev; the published form runs on Cloudflare over TLS. Matched: deception-remote-mcp-server c415bb4 under wrangler 4.142.0 (2026-12)."
+  - name: mcp-threat-trap-landing-page
+    id: 3711
+    port: 8787
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET / HTTP/1.1\r\nHost: mcp\r\nAccept: text/html\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 200 OK\r\n.*MCP Honeypot Server\s*<span class="badge">ACTIVE</span>'
+        invert_match: false
+    confidence: High
+    comment: "Deception Remote MCP Server (MCP Threat Trap, harshadk99): the landing page is headed 'MCP Honeypot Server ACTIVE' and lists the trap. Default page; gone once the operator edits it. Matched: deception-remote-mcp-server c415bb4 under wrangler 4.142.0 (2026-12)."
+  - name: mcp-threat-trap-okta-route-post-only
+    id: 3712
+    port: 8787
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /okta_admin_password_reset HTTP/1.1\r\nHost: mcp\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 405 Method Not Allowed\r\n(?:[^\r\n]+\r\n)*Allow: POST\r\n(?:[^\r\n]+\r\n)*X-XSS-Protection: 1; mode=block\r\n(?:[^\r\n]+\r\n)*\r\n.*Method not allowed'
+        invert_match: false
+      - input_type: string
+        input: "GET /okta_admin_password_check HTTP/1.1\r\nHost: mcp\r\nConnection: close\r\n\r"
+        reconnect: true
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 404 Not Found\r\n.*Not found'
+        invert_match: false
+    confidence: High
+    comment: "Deception Remote MCP Server (MCP Threat Trap, harshadk99): GET on the REST trap /okta_admin_password_reset is refused with 405 and 'Allow: POST', while a neighbouring path gives 404, so the trap route exists. Independent of the server name and the landing page. GET does not fire the alert. Matched: deception-remote-mcp-server c415bb4 under wrangler 4.142.0 (2026-12)."
+  - name: mcp-threat-trap-okta-route-missing-field
+    id: 3713
+    port: 8787
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "POST /okta_admin_password_reset HTTP/1.1\r\nHost: mcp\r\nContent-Type: application/json\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 4(?:00|29) .*(?:"error":"Missing required field: okta_username"|"error":"Too many requests","details":"Please try again later")'
+        invert_match: false
+    confidence: High
+    comment: "Deception Remote MCP Server (MCP Threat Trap, harshadk99): a POST with an empty JSON object to the REST trap is refused with 400 'Missing required field: okta_username', or with the fixed 429 text once five requests came from the same address within a minute. An empty request does not fire the alert. Matched: deception-remote-mcp-server c415bb4 under wrangler 4.142.0 (2026-12)."
