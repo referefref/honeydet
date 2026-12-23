@@ -27515,3 +27515,27 @@ signatures:
         invert_match: false
     confidence: High
     comment: "The reference web decoy of the Azazel System (Azazel-Deception, package municipal-linux-v1) served unchanged: its page is titled 'Public Health Intranet' and says itself that it is a synthetic environment. No genuine site carries both. Replacing the page removes the match. Also seen on port 80 by a visitor whom Azazel-Edge has redirected to this page. Matched: Azazel-Deception fe0f44e (2026-11), reference image sha256:c187c4ce32a2 and the same page on nginx 1.22.1 (2026-12)."
+  - name: anthropic-honeytokens-post-only
+    id: 3690
+    port: 8000
+    proto: tcp
+    steps:
+    - input_type: string
+      input: "GET / HTTP/1.1\r\nHost: localhost\r\n\r"
+      output_match_type: regex
+      output: '^HTTP/1\.1 405 Method Not Allowed\r\nContent-Type: text/plain\r\nContent-Length: 10\r\nConnection: close\r\n\r\nPOST only$'
+      invert_match: false
+    confidence: High
+    comment: 'A GET request is refused with 405 and the ten-byte text "POST only", with exactly three headers and no Date, Server or Allow header. Shows that the port is reachable without the proxy that the project requires. Matched: honeytokens 0.2.0, commit 0d5f487 (2026-12).'
+  - name: anthropic-honeytokens-unsigned-refusal
+    id: 3691
+    port: 8000
+    proto: tcp
+    steps:
+    - input_type: string
+      input: "POST / HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{}"
+      output_match_type: regex
+      output: '(?s)^HTTP/1\.1 401 .*\r\n\r\nsignature or timestamp missing or wrong\ncheck that HONEYTOKENS_SECRET is the current signing secret'
+      invert_match: false
+    confidence: High
+    comment: 'An unsigned POST is refused with 401 and a fixed text that names the HONEYTOKENS_SECRET variable. Other headers are allowed for, so it also matches through a reverse proxy that has no address allowlist. Matched: honeytokens 0.2.0, commit 0d5f487 (2026-12).'
