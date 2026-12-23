@@ -27462,3 +27462,44 @@ signatures:
         reconnect: true
     confidence: Medium
     comment: "Stored answers are found by path only (the method column of the table is not consulted), so DELETE /api/version returns the version just as GET does, as Flask JSON with a trailing newline. Genuine Ollama answers 405 to the DELETE and sends no trailing newline. Holds for any version string and does not depend on the 404 text. Medium: needs a JSON answer stored for /api/version. Matched: Hollama a6631fa (2025-02) with an answer for /api/version, Flask 3.1.0, Werkzeug 3.1.9 (2026-12)."
+  - name: llm-ldap-honeypot-unbind-ignored-2s-idle-close
+    id: 3660
+    port: 389
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: 300c0201016007
+        output_match_type: no-response
+        output: ""
+        invert_match: false
+        max_response_ms: 1000
+      - input_type: hex
+        input: "30050201034200"
+        reconnect: true
+        output_match_type: no-response
+        output: ""
+        invert_match: false
+        min_response_ms: 1700
+        max_response_ms: 3500
+    confidence: High
+    comment: "Two connections. The first half of an anonymous bind (7 of 14 bytes) makes the server close at once, because every TCP read is decoded as one complete LDAP message; OpenLDAP and Active Directory wait for the rest. An UnbindRequest with message ID 3 is then ignored: the server keeps the connection and closes it silently after its fixed 2-second idle limit, where genuine servers close as soon as they receive an unbind. No model is needed for either step. Run with the default -timeout 5 or higher and not in parallel with other probes, because the original serves one client at a time. The idle limit is a constant in ldap_monitor.py. Matched: LLM-based-LDAP-Honeypot 1112c0d (2025-08) (2026-12)."
+  - name: llm-ldap-honeypot-unbind-ignored
+    id: 3661
+    port: 389
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: 300c0201016007
+        output_match_type: no-response
+        output: ""
+        invert_match: false
+        max_response_ms: 700
+      - input_type: hex
+        input: "30050201034200"
+        reconnect: true
+        output_match_type: no-response
+        output: ""
+        invert_match: false
+        min_response_ms: 1000
+    confidence: Medium
+    comment: "As 3660 but without an upper limit on the second step, so it also matches when the idle limit has been raised: half a bind request closes the connection at once, while an UnbindRequest with message ID 3 leaves it open for at least a second. Genuine servers do the opposite in both cases. The -timeout must be longer than the idle limit (for example -timeout 40 for a limit of 30 seconds). Matched: LLM-based-LDAP-Honeypot 1112c0d (2025-08) with idle limits of 2, 4 and 30 seconds (2026-12)."
