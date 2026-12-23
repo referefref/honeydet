@@ -28306,3 +28306,27 @@ signatures:
         invert_match: false
     confidence: High
     comment: "The bait album page (as template on the kit page's server). The same text identifies the bait file on disk. Matched: LAURA 29f1ea4 (2026-12)."
+  - name: kismet-web-interface-exposed
+    id: 3380
+    port: 2501
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /session/check_setup_ok HTTP/1.1\r\nHost: x\r\nUser-Agent: Mozilla/5.0\r\nAccept: */*\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 (?:200|406) [^\r\n]*\r\n(?:[^\r\n]+\r\n)*?Server: Kismet\r\n.*\r\n\r\n.*Login configured in (?:user|global) config'
+        invert_match: false
+    confidence: High
+    comment: "Kismet wireless sniffer and intrusion detector with its web interface reachable on its default port 2501 and a login set. An exposure check rather than a honeypot detection: device lists and alerts need the login, but the answer tells a visitor that somebody is watching the radio spectrum here. /session/check_setup_ok is answered without a login. Matched: Kismet 2026-10-R1 (2026-12)."
+  - name: kismet-web-interface-setup-not-finished
+    id: 3381
+    port: 2501
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "GET /session/check_setup_ok HTTP/1.1\r\nHost: x\r\nUser-Agent: Mozilla/5.0\r\nAccept: */*\r\nConnection: close\r\n\r"
+        output_match_type: regex
+        output: '(?s)^HTTP/1\.1 500 [^\r\n]*\r\n(?:[^\r\n]+\r\n)*?Server: Kismet\r\n.*\r\n\r\n.*Login not configured'
+        invert_match: false
+    confidence: High
+    comment: "Kismet wireless sniffer and intrusion detector reachable on its default port 2501 with no administrator login chosen yet: the first visitor to the set-up page picks it. The signature only reads /session/check_setup_ok and sets nothing. Matched: Kismet 2026-10-R1 (2026-12)."
