@@ -10139,7 +10139,7 @@ signatures:
         output: '(?s)\x00\x00\x00\x07ssh-rsa\x00\x00\x00\x03\x01\x00\x01\x00\x00(?:\x01.|\x02\x01)\x00'
         invert_match: false
     confidence: Medium
-    comment: "SSH-Honeypot (internetwache, 2015) is a short paramiko server that loads exactly one host key, the RSA key the README creates with 'ssh-keygen -t rsa' (3072 bits with current OpenSSH, 2048 before OpenSSH 8.0), and has no banner setting, so it announces SSH-2.0-paramiko_<version>. The probe reads the identification, sends a client identification and checks that the server's KEXINIT offers RSA host key algorithms only, then sends a KEXINIT limited to ecdh-sha2-nistp256 with a fixed ECDH public value and checks the host key in KEX_ECDH_REPLY: ssh-rsa, e=65537, a 2048 to 4096-bit modulus. No login. Genuine OpenSSH announces its own name and offers Ed25519 and ECDSA host keys as well. This form: paramiko 5, which lists only rsa-sha2-512,rsa-sha2-256 for an RSA key, on port 2222, SSH-Honeypot's default port (SSH_PORT). Hornet (also paramiko) creates a 1024-bit key and is not matched. Medium: any paramiko 5 server with a single RSA key of 2048 bits or more looks the same before login (a genuine paramiko SFTP server, sftpserver 0.3, with a 3072-bit ssh-keygen key matched in the lab; with paramiko's 1024-bit demo key it did not), so confirm with a password attempt: SSH-Honeypot advertises password as its only method and refuses every password. Matched: SSH-Honeypot 3ee0815 as SSH-Honeypot-nx 72b34d1 with paramiko 5.1.0 on Python 3.11, 3072-bit key from ssh-keygen (2026-11). Also matches SSH-HoneyPot (1Birdo, paramiko) on port 2222 (2026-11)."
+    comment: "SSH-Honeypot (internetwache, 2015) is a short paramiko server that loads exactly one host key, the RSA key the README creates with 'ssh-keygen -t rsa' (3072 bits with current OpenSSH, 2048 before OpenSSH 8.0), and has no banner setting, so it announces SSH-2.0-paramiko_<version>. The probe reads the identification, sends a client identification and checks that the server's KEXINIT offers RSA host key algorithms only, then sends a KEXINIT limited to ecdh-sha2-nistp256 with a fixed ECDH public value and checks the host key in KEX_ECDH_REPLY: ssh-rsa, e=65537, a 2048 to 4096-bit modulus. No login. Genuine OpenSSH announces its own name and offers Ed25519 and ECDSA host keys as well. This form: paramiko 5, which lists only rsa-sha2-512,rsa-sha2-256 for an RSA key, on port 2222, SSH-Honeypot's default port (SSH_PORT). Hornet (also paramiko) creates a 1024-bit key and is not matched. Medium: any paramiko 5 server with a single RSA key of 2048 bits or more looks the same before login (a genuine paramiko SFTP server, sftpserver 0.3, with a 3072-bit ssh-keygen key matched in the lab; with paramiko's 1024-bit demo key it did not), so confirm with a password attempt: SSH-Honeypot advertises password as its only method and refuses every password. Matched: SSH-Honeypot 3ee0815 as SSH-Honeypot-nx 72b34d1 with paramiko 5.1.0 on Python 3.11, 3072-bit key from ssh-keygen (2026-11). Also matches SSH-HoneyPot (1Birdo, paramiko) on port 2222 (2026-11). Also matches LLM-Honeypot (Otal and Canbaz), which uses the same kind of Paramiko 5 server with a single RSA host key; signatures 3640 and 3641 identify that one (2026-12)."
   - name: ssh-honeypot-internetwache-paramiko5-rsa-only-keygen-key-port-22
     id: 1191
     port: 22
@@ -10161,7 +10161,7 @@ signatures:
         output: '(?s)\x00\x00\x00\x07ssh-rsa\x00\x00\x00\x03\x01\x00\x01\x00\x00(?:\x01.|\x02\x01)\x00'
         invert_match: false
     confidence: Medium
-    comment: 'SSH-Honeypot (internetwache, 2015) is a short paramiko server that loads exactly one host key, the RSA key the README creates with ''ssh-keygen -t rsa'' (3072 bits with current OpenSSH, 2048 before OpenSSH 8.0), and has no banner setting, so it announces SSH-2.0-paramiko_<version>. The probe reads the identification, sends a client identification and checks that the server''s KEXINIT offers RSA host key algorithms only, then sends a KEXINIT limited to ecdh-sha2-nistp256 with a fixed ECDH public value and checks the host key in KEX_ECDH_REPLY: ssh-rsa, e=65537, a 2048 to 4096-bit modulus. No login. Genuine OpenSSH announces its own name and offers Ed25519 and ECDSA host keys as well. Port 22 form of 1190 (the README redirects port 22 to the honeypot with iptables). Medium: other paramiko 5 servers with a single RSA key of 2048 bits or more on port 22 (for example Hornet given a larger key, or a paramiko-based SFTP server) look the same before login. Matched: SSH-Honeypot 3ee0815 as SSH-Honeypot-nx 72b34d1 with paramiko 5.1.0 on Python 3.11, 3072-bit key from ssh-keygen (2026-11).'
+    comment: "SSH-Honeypot (internetwache, 2015) is a short paramiko server that loads exactly one host key, the RSA key the README creates with 'ssh-keygen -t rsa' (3072 bits with current OpenSSH, 2048 before OpenSSH 8.0), and has no banner setting, so it announces SSH-2.0-paramiko_<version>. The probe reads the identification, sends a client identification and checks that the server's KEXINIT offers RSA host key algorithms only, then sends a KEXINIT limited to ecdh-sha2-nistp256 with a fixed ECDH public value and checks the host key in KEX_ECDH_REPLY: ssh-rsa, e=65537, a 2048 to 4096-bit modulus. No login. Genuine OpenSSH announces its own name and offers Ed25519 and ECDSA host keys as well. Port 22 form of 1190 (the README redirects port 22 to the honeypot with iptables). Medium: other paramiko 5 servers with a single RSA key of 2048 bits or more on port 22 (for example Hornet given a larger key, or a paramiko-based SFTP server) look the same before login. Matched: SSH-Honeypot 3ee0815 as SSH-Honeypot-nx 72b34d1 with paramiko 5.1.0 on Python 3.11, 3072-bit key from ssh-keygen (2026-11). Also matches LLM-Honeypot (Otal and Canbaz), which uses the same kind of Paramiko 5 server with a single RSA host key; signatures 3640 and 3641 identify that one (2026-12)."
   - name: ssh-honeypot-internetwache-paramiko-legacy-rsa-only-keygen-key
     id: 1192
     port: 2222
@@ -27348,3 +27348,33 @@ signatures:
       invert_match: false
     confidence: Medium
     comment: 'The role listing is always ec2-admin followed by a newline, with only the default headers of a Go server. The role name is fixed in the source; an operator can edit it, and a real role could have the same name. Only reachable from another host when port 54321 is exposed (the upstream build listens on every interface). Matched: IMDSpoof ac0c2c8 (Go 1.27.3) (2026-12).'
+  - name: llm-honeypot-otal-ssh-published-rsa-host-key
+    id: 3640
+    port: 2222
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: ""
+        output_match_type: regex
+        output: '^SSH-2\.0-'
+        invert_match: false
+      - input_type: hex
+        input: "5353482d322e302d4f70656e5353485f392e3270310d0a000000ac0414000102030405060708090a0b0c0d0e0f00000012656364682d736861322d6e69737470323536000000217273612d736861322d3235362c7273612d736861322d3531322c7373682d7273610000000a6165733132382d6374720000000a6165733132382d6374720000000d686d61632d736861322d3235360000000d686d61632d736861322d323536000000046e6f6e65000000046e6f6e6500000000000000000000000000000000000000004c051e0000004104f727019145268d2b0742a41711b0ce23d5cde0f19a0ba59acf1a486a2766f9ddd0ec21bf75dab30b23008ab413193bc92e3acf90bf2c21a20a57dd46e60f95cc0000000000"
+        output_match_type: hex
+        output: '000000077373682d727361000000030100010000018100ecaa405c45272bc08e6b6ee01b6a2114bab06bb94e91dece015bc8834970ad56503bfd22bd'
+        invert_match: false
+    confidence: High
+    comment: "The LLM-Honeypot repository (honeypot-server/server.key, committed with the first public version) contains the SSH server's private RSA host key and ssh_server.py loads it, so every installation that does not replace it presents the same host key: RSA 3072 bits, SHA256:NJa8nEjO5h7UDjrxjl50vMNzNYzDlG4SzHwDymXGWUM. The probe sends a client identification, a key exchange offer limited to ecdh-sha2-nistp256 with RSA host key algorithms and a fixed ECDH public value, and matches the start of the published public key in the server's reply, without logging in. Does not match deployments with their own key, which includes the book's companion scripts. Use -b or another port when the server is not on 2222. Matched: LLM-Honeypot 327d68c with Paramiko 5.1.0 and the published key (2026-12)."
+  - name: llm-honeypot-otal-ssh-exec-ignored-fixed-localhost-prompt
+    id: 3641
+    port: 2222
+    proto: tcp
+    steps:
+      - input_type: string
+        input: "echo hd-{{rand}}"
+        output_match_type: regex
+        output: '^[^\s@]+@localhost:~/ \$'
+        invert_match: false
+        read_wait_ms: 3000
+    confidence: High
+    comment: "Requires -u/-pw (any user name and password are accepted) and honeydet 1.9.0 or later. The server sends its fixed prompt '<user name used to log in>@localhost:~/ $' as soon as the session channel opens, before any request, and refuses exec requests, so a command given on the SSH command line returns the prompt instead of its output. The prompt text is a constant in ssh_server.py: no space after the dollar sign, a slash after the tilde and a dollar sign even for root. The model is not involved, so it also matches with the back end down. Genuine OpenSSH runs the command and prints no prompt. Matched: LLM-Honeypot 327d68c with Paramiko 5.1.0, upstream ssh_server.py and the companion versions (2026-12)."
