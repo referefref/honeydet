@@ -28342,3 +28342,37 @@ signatures:
         invert_match: false
     confidence: High
     comment: "Exposure check, not a decoy fingerprint: the web interface and API of an nzyme node. A TLS 1.2 ClientHello; the self-made certificate has CN=nzyme as subject and issuer, no other name parts, a six-byte serial number taken from the clock and one year of validity. Not matched after the operator installs another certificate. Matched: nzyme 2.0.0-alpha.21 (2026-12)."
+  - name: haas-proxy-shared-default-host-key
+    id: 3320
+    port: 22
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: ""
+        output_match_type: regex
+        output: '^SSH-2\.0-'
+        invert_match: false
+      - input_type: hex
+        input: "5353482d322e302d4f70656e5353485f392e3270310d0a000000cc0814000102030405060708090a0b0c0d0e0f0000002e637572766532353531392d7368613235362c637572766532353531392d736861323536406c69627373682e6f7267000000217273612d736861322d3531322c7273612d736861322d3235362c7373682d7273610000000a6165733132382d6374720000000a6165733132382d6374720000000d686d61632d736861322d3235360000000d686d61632d736861322d323536000000046e6f6e65000000046e6f6e650000000000000000000000000000000000000000000000002c061e000000200900000000000000000000000000000000000000000000000000000000000000000000000000"
+        output_match_type: hex
+        output: "7373682d727361000000030100010000008100b68dd004e040002a2916e96fdd0e6592ff4950d6358ce9ce847fe2a91abfa35bcdff5c8476ade59779e0d320496e2f6d"
+        invert_match: false
+    confidence: High
+    comment: "haas-proxy, the CZ.NIC client that forwards SSH sessions to the HaaS honeypot, ships one RSA key pair (1024 bits) in its source and uses it as the SSH host key unless the operator passes --public-key and --private-key, so every default installation presents the same host key (SHA256:/KYRWj6q9Q5eQKnbtxErQnYb9A/bRzZ0sLeElMFFMHo). Steps: read the identification; send an identification, a KEXINIT and a curve25519 exchange value and look for that public key in the reply. No login is made, and nothing reaches the central honeypot, because the proxy only connects to it once a session is opened. An OpenSSH server or a Cowrie has a key of its own. The Turris OS package sshoxy-haas creates a key per router and does not match. Port 22 is where a router or firewall forwards the traffic from. Matched: haas-proxy 2.0.2 (2026-12)."
+  - name: haas-proxy-shared-default-host-key-2222
+    id: 3321
+    port: 2222
+    proto: tcp
+    steps:
+      - input_type: hex
+        input: ""
+        output_match_type: regex
+        output: '^SSH-2\.0-'
+        invert_match: false
+      - input_type: hex
+        input: "5353482d322e302d4f70656e5353485f392e3270310d0a000000cc0814000102030405060708090a0b0c0d0e0f0000002e637572766532353531392d7368613235362c637572766532353531392d736861323536406c69627373682e6f7267000000217273612d736861322d3531322c7273612d736861322d3235362c7373682d7273610000000a6165733132382d6374720000000a6165733132382d6374720000000d686d61632d736861322d3235360000000d686d61632d736861322d323536000000046e6f6e65000000046e6f6e650000000000000000000000000000000000000000000000002c061e000000200900000000000000000000000000000000000000000000000000000000000000000000000000"
+        output_match_type: hex
+        output: "7373682d727361000000030100010000008100b68dd004e040002a2916e96fdd0e6592ff4950d6358ce9ce847fe2a91abfa35bcdff5c8476ade59779e0d320496e2f6d"
+        invert_match: false
+    confidence: High
+    comment: "As 3320 on port 2222, the proxy's default listening port. haas-proxy, the CZ.NIC client that forwards SSH sessions to the HaaS honeypot, ships one RSA key pair (1024 bits) in its source and uses it as the SSH host key unless the operator passes --public-key and --private-key, so every default installation presents the same host key (SHA256:/KYRWj6q9Q5eQKnbtxErQnYb9A/bRzZ0sLeElMFFMHo). Steps: read the identification; send an identification, a KEXINIT and a curve25519 exchange value and look for that public key in the reply. No login is made, and nothing reaches the central honeypot, because the proxy only connects to it once a session is opened. An OpenSSH server or a Cowrie has a key of its own. The Turris OS package sshoxy-haas creates a key per router and does not match. Matched: haas-proxy 2.0.2 (2026-12)."
